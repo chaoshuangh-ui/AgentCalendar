@@ -17,3 +17,5 @@ settings.json
 *.corrupt
 trc_*.txt
 trc_*.ps1
+crash.log
+debug.log

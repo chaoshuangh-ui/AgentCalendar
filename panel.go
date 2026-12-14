@@ -43,15 +43,15 @@ const (
 	weatherCardX, weatherCardY float32 = 28, 112
 	weatherCardW, weatherCardH float32 = 344, 68
 
-	workCardX, workCardY float32 = 28, 202
+	workCardX, workCardY float32 = 28, 206
 	workCardW, workCardH float32 = 344, 136
 
-	todoCardX, todoCardY float32 = 28, 356
+	todoCardX, todoCardY float32 = 28, 368
 	todoCardW            float32 = 344
 	todoMinCardH         float32 = 142
 
 	todoRowH     float32 = 20
-	todoRowTop   float32 = 360
+	todoRowTop   float32 = 372
 	todoCheckX   float32 = 46
 	todoDelX     float32 = 356
 	todoTextSize float32 = 11
@@ -413,7 +413,7 @@ func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
 // paintWork shows today's total plus a 7-day line chart. The plotted points
 // are cached so hover hit-testing and the tooltip use identical coordinates.
 func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int64, idle bool) {
-	panelSection(p, "WORK TIME", 194, "")
+	panelSection(p, "WORK TIME", 188, "")
 
 	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(27, 31, 42, 255))
 
@@ -605,7 +605,7 @@ func (w *calendarWidget) paintScrollControls(p gui.Painter) {
 }
 
 func (w *calendarWidget) paintTodos(p gui.Painter) {
-	panelSection(p, "TODO", 344, "")
+	panelSection(p, "TODO", 350, "")
 
 	today := time.Now().Format("2006-01-02")
 	items := w.model.panel.todayTodos(today)
