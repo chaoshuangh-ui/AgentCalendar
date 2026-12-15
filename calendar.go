@@ -931,8 +931,8 @@ func (w *calendarWidget) paintHeader(p gui.Painter) {
 	if mo == nil {
 		return
 	}
-	p.FillEllipse(geometry.Point{X: contentX + 4, Y: 34}, 3.5, 3.5, graphics.RGB(139, 124, 255))
-	text(p, "AGENTCALENDAR", contentX+16, 24, 200, 20, 9,
+	p.FillEllipse(geometry.Point{X: contentX + 3, Y: 30}, 3, 3, graphics.RGB(246, 184, 72))
+	text(p, "AGENTCALENDAR", contentX+12, 20, 92, 20, 8,
 		typography.FontWeightSemibold, graphics.RGB(126, 135, 155), typography.TextAlignBegin)
 
 	// Page switcher must be visible on the calendar page too, otherwise there

@@ -300,8 +300,8 @@ func (w *calendarWidget) paintPanel(p gui.Painter) {
 }
 
 func (w *calendarWidget) paintPanelHeader(p gui.Painter) {
-	p.FillEllipse(geometry.Point{X: contentX + 4, Y: 34}, 3.5, 3.5, graphics.RGB(139, 124, 255))
-	text(p, "DESK", contentX+16, 24, 80, 20, 9,
+	p.FillEllipse(geometry.Point{X: contentX + 3, Y: 30}, 3, 3, graphics.RGB(246, 184, 72))
+	text(p, "DESK", contentX+12, 20, 80, 20, 8,
 		typography.FontWeightSemibold, graphics.RGB(126, 135, 155), typography.TextAlignBegin)
 
 	now := time.Now()
