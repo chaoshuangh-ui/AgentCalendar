@@ -1,7 +1,7 @@
 # TeamoRouter Calendar — 项目交接 / 对话记录
 
 > 用途：把本次对话与项目状态固化成一份记录，方便后续新会话快速「接上」。
-> 更新日期：2026-11-23
+> 更新日期：2026-12-15
 
 ---
 
@@ -14,13 +14,20 @@
 - **git 身份**：`chaoshuangh-ui` / `chaoshuangh-ui@users.noreply.github.com`
 - **gh CLI**：不在 PATH，但实际安装在 `C:\Program Files\GitHub CLI\gh.exe`，已登录 `chaoshuangh-ui`（keyring，token scopes: repo/workflow/gist/read:org）
 
-### Git 提交历史
+### Git 提交历史（节选/近期主线）
 - `aa6ea69` Initial commit: TeamoRouter desktop calendar widget
 - `8459d61` Fix white corners: erase theme window background before drawing rounded card
 - `d747a22` Add HANDOFF.md: project state and conversation record for continuation
-- `cad24e3` Wrap long memo text and grow todo rows to fit
-- `3c323ca` Update HANDOFF with memo wrapping change
-- `8373b5b` Fix weather responsiveness: async fetch, fast retry, live clock
+- `cad24e3` / `3c323ca` Wrap long memo text and grow todo rows to fit
+- `8373b5b` / `b44eb2b` Fix weather responsiveness: async fetch, fast retry, live clock
+- `338f0ec` Add app icon (multi-size ICO) for desktop shortcut
+- `25b63b7` / `51eae92` / `1a3b63d` 三服务剩余额度着色、每日额度快照（`quota_history.json`）
+- `e010436` ~ `46a9fb6`（11-30）月历页重构为 Token 用量看板：三服务双层额度条、7/30 天堆叠点阵图（含 Codex & Antigravity token 用量）、顶栏手动刷新按钮、tooltip 布局与点击分发修复
+- `e503132`（12-01）Fill today's Antigravity tokens from live telemetry snapshot
+- `395a84d`（12-07）Fix Codex quota refresh behind Windows system proxy
+- `4564856`（12-07）Harden refresh against crashes and duplicate launches（HTTP nil 响应保护、goroutine panic recover + `crash.log`、单实例互斥、越界坐标钳制）
+- `e2c196d`（12-14）Fix PNL card spacing under section titles
+- `1e2610a`（12-15）Align dashboard chart dot columns and center hover tooltip
 
 推送命令：`git push origin master`（PowerShell 会把进度写 stderr 显示成红色报错，实际推送成功，用 `git log`/`git status` 确认即可）。
 
@@ -28,12 +35,11 @@
 
 ## 2. 已实现功能（全部完成）
 
-- **月历**：6 个月、周一起始、上/下月切换、一天一格、按当天成本着色、格内仅日期号；点击日期弹详情。
-- **弹窗额度**：三服务额度；TeamoRouter 余额只显示一次；Codex 显示剩余量；Antigravity 显示一行 `GPT+CLAUDE`。
+- **Token 用量看板**（原月历页已重构）：三服务（Codex / Antigravity / TeamoRouter）双层额度条与剩余比例着色；7/30 天堆叠点阵柱状图（像素对齐、含实时遥测补全当天 Antigravity token）；悬停居中 tooltip（自动贴边防溢出）；每日额度快照持久化（`quota_history.json`）；顶栏手动刷新按钮。
 - **天气**：IP 自动定位（ipapi.co，fallback ipinfo.io）+ Open-Meteo；只显示时间/气候/湿度/温度；温度 1 位小数；时间显示实时时钟（每分钟跳），不受 30 分钟刷新间隔影响。
 - **工作时间**：10 分钟鼠标/键盘无输入视为暂停，关机也暂停；每天结束保留前一天时长；一周趋势折线图 + 折线点时长小弹窗；按两小时一段，只显示 `sec>0` 的桶，旧无明细日期仍只显示总时长。
 - **备忘录**：添加、打勾、删除；未完成任务顺延到第二天；输入用独立临时窗口保证中文输入法可用；长文本自动换行，行高随换行数增长，卡片与滚动区同步扩展。
-- **窗口行为**：无边框、透明、四角圆弧透明；header 拖动；锁定位置并持久化；桌面底层、不抢焦点、不置顶、无任务栏图标；开机自启。
+- **窗口与稳定性**：无边框、透明、四角圆弧透明；header 拖动；锁定位置并持久化；桌面底层、不抢焦点、不置顶、无任务栏图标；开机自启与多尺寸 `app.ico` 图标；单实例互斥、Windows 系统代理兼容、HTTP nil 防护与 panic 捕获写入 `crash.log`。
 - **缩放**：顶栏 `− / +` 或 `Ctrl+滚轮`，**整个窗口（含圆角外框）等比缩放**，点击百分比复位 100%；范围 70%–150%；持久化。
 
 ---
@@ -53,7 +59,9 @@
 - API Key 只从 `C:\Users\32517\.config\opencode\.secrets\teamorouter-key` 读取，不写配置、不明文打印。
 - 面板数据：`%APPDATA%\TeamoRouterCalendar\panel.json`
 - 窗口设置：`%APPDATA%\TeamoRouterCalendar\settings.json`
-- 当前 settings（100%，无 zoom 字段）：`{"locked":true,"x":2018,"y":-2}`
+- 每日额度快照：`%APPDATA%\TeamoRouterCalendar\quota_history.json`
+- 崩溃日志：`E:\A.科研生活\04 opencode-home\teamorouter-calendar\crash.log`（与 EXE 同目录）
+- 当前 settings（100%）：`{"locked":true,"x":2018,"y":0,"zoom":1}`
 - **写 settings.json 必须用无 BOM 的 UTF-8**，否则 Go 解析失败并重置位置：
   ```powershell
   [System.IO.File]::WriteAllText($path, '{"locked":true,"x":2018,"y":-2}', (New-Object System.Text.UTF8Encoding($false)))
@@ -107,16 +115,18 @@ go build -ldflags="-H=windowsgui" -o TeamoRouterCalendar.exe .
 
 | 文件 | 说明 |
 |---|---|
-| `calendar.go` | 缩放核心、`Paint()`、命中检测、顶栏、月历、弹窗、缩放按钮、`text()` / `textWrapped()` 文本绘制 |
+| `calendar.go` | 缩放核心、`Paint()`、命中检测、顶栏（含手动刷新与缩放按钮）、页面切换、`text()` / `textWrapped()` 文本绘制 |
+| `dashboard.go` / `dashboard_quota.go` | Token 用量看板、7/30 天堆叠点阵图（像素对齐与居中 tooltip）、三服务双层额度条 |
+| `service_usage.go` / `quota_history.go` | 三服务 token 用量汇总（含实时遥测快照）、每日额度快照持久化 |
 | `panel.go` | 面板绘制 / 滚动 / 折线 tooltip / 两小时桶 / 滚轮缩放 / 备忘换行布局 |
 | `panel_data.go` | 工作 tracker、天气（异步 worker / 失败快速重试）、额度状态 |
-| `main.go` | 启动、桌面挂载、刷新/退出生命周期、初始化天气请求通道 |
+| `main.go` | 启动、单实例互斥、桌面挂载、刷新/退出生命周期、panic 恢复与 `crash.log` |
 | `settings.go` | `settings.Zoom` 与原子保存 |
-| `data.go` / `codex.go` / `antigravity.go` | 三服务额度 API（已加固） |
+| `data.go` / `codex.go` / `antigravity.go` | 三服务额度 API（已加固 nil 防护与 Windows 系统代理支持） |
 | `desktop.go` | `screenToParent` / `parentOf` / `WS_CHILD` / WorkerW / 空闲检测 |
 | `memo.go` | 临时中文输入窗口 |
-| `data_test.go` | 离线单元测试 |
-| `README.md` / `LICENSE` / `.gitignore` | 仓库文档（中文 README，MIT，排除 exe） |
+| `*_test.go` | 离线单元测试（`data_test` / `dashboard_test` / `quota_color_test` / `quota_history_test` / `refresh_test` / `service_usage_test`） |
+| `app.ico` / `README.md` / `LICENSE` / `.gitignore` | 应用图标与仓库文档（中文 README，MIT，排除 exe 与临时文件） |
 | `HANDOFF.md` | 本记录 |
 
 ---
