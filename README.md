@@ -1,6 +1,6 @@
-# TeamoRouter Calendar
+# AgentCalendar
 
-一个常驻桌面的 Windows 小组件，用 GOUI 构建，把 **TeamoRouter 用量月历**、**天气**、**工作时间统计**和**备忘录**放在一个透明圆角窗口里。
+一个常驻桌面的 Windows 小组件，用 GOUI 构建，把 **多服务 Token 用量看板（TeamoRouter / Codex / Antigravity）**、**天气**、**工作时间统计**和**备忘录**放在一个透明圆角窗口里。
 
 ## 功能
 
@@ -19,7 +19,7 @@
 $env:PATH="C:\Users\32517\Go\bin;$env:PATH"
 $env:GOPROXY="https://goproxy.cn"
 $env:GOSUMDB="off"
-go build -ldflags="-H=windowsgui" -o TeamoRouterCalendar.exe .
+go build -ldflags="-H=windowsgui" -o AgentCalendar.exe .
 ```
 
 `-H=windowsgui` 用来生成 GUI 子系统程序，避免弹出控制台窗口。

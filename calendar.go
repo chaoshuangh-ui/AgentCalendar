@@ -505,7 +505,7 @@ func (w *calendarWidget) Measure(c layout.Constraint) layout.Measurement {
 func (w *calendarWidget) Snapshot() gui.WidgetInfo {
 	info := w.WidgetBase.Snapshot()
 	info.Role = gui.RoleBox
-	info.Text = "TeamoRouter usage calendar"
+	info.Text = "AgentCalendar"
 	return info
 }
 
@@ -717,7 +717,7 @@ func (w *calendarWidget) paintHeader(p gui.Painter) {
 		return
 	}
 	p.FillEllipse(geometry.Point{X: contentX + 4, Y: 34}, 3.5, 3.5, graphics.RGB(139, 124, 255))
-	text(p, "TEAMOROUTER", contentX+16, 24, 200, 20, 9,
+	text(p, "AGENTCALENDAR", contentX+16, 24, 200, 20, 9,
 		typography.FontWeightSemibold, graphics.RGB(126, 135, 155), typography.TextAlignBegin)
 
 	// Page switcher must be visible on the calendar page too, otherwise there

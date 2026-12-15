@@ -1,4 +1,4 @@
-module teamorouter-calendar
+module agentcalendar
 
 go 1.27.4
 

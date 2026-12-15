@@ -1,4 +1,4 @@
-# TeamoRouter Calendar — 项目交接 / 对话记录
+# AgentCalendar — 项目交接 / 对话记录
 
 > 用途：把本次对话与项目状态固化成一份记录，方便后续新会话快速「接上」。
 > 更新日期：2026-12-15
@@ -7,7 +7,7 @@
 
 ## 1. 项目概况
 
-- **名称**：TeamoRouter Calendar（桌面常驻小组件）
+- **名称**：AgentCalendar（桌面常驻小组件，原名 TeamoRouter Calendar）
 - **技术栈**：Go + GOUI `v0.8.0`，单 EXE，SQLite 读取用 `modernc.org/sqlite`
 - **本地路径**：`E:\A.科研生活\04 opencode-home\teamorouter-calendar`
 - **GitHub**：https://github.com/chaoshuangh-ui/teamorouter-calendar （公开，分支 `master`）
@@ -80,12 +80,12 @@ $env:PATH="C:\Users\32517\Go\bin;$env:PATH"
 $env:GOPROXY="https://goproxy.cn"
 $env:GOSUMDB="off"
 Set-Location "E:\A.科研生活\04 opencode-home\teamorouter-calendar"
-go build -ldflags="-H=windowsgui" -o TeamoRouterCalendar.exe .
+go build -ldflags="-H=windowsgui" -o AgentCalendar.exe .
 ```
 
 - `-H=windowsgui` → GUI 子系统，无控制台。校验：PE `Magic=523 Subsystem=2`。
 - 测试：`go test ./...`、`go vet ./...`、`gofmt -w .`
-- EXE 启动慢，约 45–55 秒；无任务栏图标，关闭用任务管理器结束 `TeamoRouterCalendar` 进程。
+- EXE 启动慢，约 45–55 秒；无任务栏图标，关闭用任务管理器结束 `AgentCalendar` 进程。
 - 开机自启：启动文件夹 `TeamoRouter Calendar.lnk`；桌面也有同名快捷方式。
 
 ---

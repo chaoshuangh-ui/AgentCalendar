@@ -21,7 +21,7 @@ import (
 func crashLogPath() string {
 	exe, err := os.Executable()
 	if err != nil {
-		return filepath.Join(os.TempDir(), "TeamoRouterCalendar-crash.log")
+		return filepath.Join(os.TempDir(), "AgentCalendar-crash.log")
 	}
 	return filepath.Join(filepath.Dir(exe), "crash.log")
 }
@@ -36,7 +36,7 @@ func writeCrash(where string, recovered any) {
 }
 
 func acquireSingleInstance() (windows.Handle, bool) {
-	name, err := windows.UTF16PtrFromString(`Local\TeamoRouterCalendar.Singleton`)
+	name, err := windows.UTF16PtrFromString(`Local\AgentCalendar.Singleton`)
 	if err != nil {
 		return 0, true
 	}
@@ -83,7 +83,7 @@ func main() {
 	refreshStop := make(chan struct{})
 	model.refreshStop = refreshStop
 
-	err := ui.Run("com.teamorouter.calendar", func(app ui.App) ui.RootView {
+	err := ui.Run("com.agentcalendar.app", func(app ui.App) ui.RootView {
 		model.app = app
 
 		// Attach the window to the desktop layer, without stealing focus.
@@ -272,7 +272,7 @@ func main() {
 			StyleSheet(modern.FromSettings(app.Settings())).
 			Windows(
 				ui.Window("main").
-					Title("TeamoRouter Calendar").
+					Title("AgentCalendar").
 					Chrome(ui.WindowChromeNone).
 					Transparent(true).
 					SkipTaskbar(true).

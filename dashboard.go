@@ -261,7 +261,7 @@ func dashHitTest(w *calendarWidget, dp geometry.Point) int {
 func (w *calendarWidget) paintDashHeader(p gui.Painter) {
 	m := w.model
 	p.FillEllipse(geometry.Point{X: contentX + 4, Y: 34}, 3.5, 3.5, graphics.RGB(139, 124, 255))
-	text(p, "TEAMOROUTER", contentX+16, 24, 120, 20, 9,
+	text(p, "AGENTCALENDAR", contentX+16, 24, 120, 20, 9,
 		typography.FontWeightSemibold, graphics.RGB(126, 135, 155), typography.TextAlignBegin)
 	w.paintTabs(p)
 	text(p, "TOKEN ANALYTICS", contentX, 44, 280, 32, 21,
