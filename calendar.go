@@ -193,13 +193,36 @@ func (m *appModel) applyWindowSize() {
 
 func (w *calendarWidget) toggleMini() {
 	m := w.model
+	var sx, sy int
+	havePos := false
+	if m.hwnd != 0 {
+		var r winapi.RECT
+		if winapi.GetWindowRect(m.hwnd, &r) == nil {
+			sx, sy = int(r.Left), int(r.Top)
+			havePos = true
+		}
+	}
 	m.mini = !m.mini
 	m.selected = -1
 	w.workTipIdx = -1
 	w.dashTip = -1
 	w.todoInputActive = false
 	m.saveSettings()
-	m.applyWindowSize()
+	if m.hwnd != 0 {
+		z := m.zoom
+		if z <= 0 {
+			z = 1
+		}
+		targetH := winH
+		if m.mini {
+			targetH = miniH
+		}
+		nw, nh := int(winW*z+0.5), int(targetH*z+0.5)
+		if !havePos {
+			sx, sy = m.winX, m.winY
+		}
+		applyWindowLayer(m.hwnd, m.mini, sx, sy, nw, nh)
+	}
 	w.RequestPaint()
 }
 

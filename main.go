@@ -116,25 +116,10 @@ func main() {
 					return // not ready yet; the next paint will retry
 				}
 				hwnd := winapi.HWND(win.PlatformWindow().NativeHandle())
-				parent := findDesktopWindow()
-				if parent == 0 {
+				if !model.mini && findDesktopWindow() == 0 {
 					return // Explorer may not have created Progman/WorkerW yet
 				}
 				model.hwnd = hwnd
-				if style, err := winapi.GetWindowLong(hwnd, winapi.GWL_EXSTYLE); err == nil {
-					_, _ = winapi.SetWindowLong(hwnd, winapi.GWL_EXSTYLE,
-						style|winapi.LONG(winapi.WS_EX_NOACTIVATE))
-				}
-				if parentOf(hwnd) != parent {
-					// A top-level WS_POPUP window is not really reparented by
-					// SetParent; it must carry WS_CHILD first. Clearing the
-					// high WS_POPUP bit avoids an int32 constant overflow.
-					if style, err := winapi.GetWindowLong(hwnd, winapi.GWL_STYLE); err == nil {
-						_, _ = winapi.SetWindowLong(hwnd, winapi.GWL_STYLE,
-							(style&winapi.LONG(0x7FFFFFFF))|winapi.LONG(winapi.WS_CHILD))
-					}
-					_, _ = winapi.SetParent(hwnd, parent)
-				}
 				// Park it in the top-right corner of the primary monitor.
 				x, y := 24, 24
 				if dpi, err := winapi.GetDpiForWindow(hwnd); err == nil && dpi > 0 {
@@ -142,6 +127,11 @@ func main() {
 						x = sw - int(winW*shrink*model.zoom*float32(dpi)/96) - 24
 					}
 				}
+				targetH := winH
+				if model.mini {
+					targetH = miniH
+				}
+				zw, zh := int(winW*model.zoom+0.5), int(targetH*model.zoom+0.5)
 				if model.winX >= 0 && model.winY >= 0 {
 					x, y = model.winX, model.winY
 					// Clamp saved position to visible virtual screen so unplugging a
@@ -153,24 +143,14 @@ func main() {
 					vh, _, _ := procGSM.Call(79) // SM_CYVIRTUALSCREEN
 					ivx, ivy, ivw, ivh := int(int32(vx)), int(int32(vy)), int(int32(vw)), int(int32(vh))
 					if ivw > 0 && ivh > 0 {
-						wpx := int(winW*model.zoom + 0.5)
-						hpx := int(winH*model.zoom + 0.5)
-						if x+wpx < ivx+50 || x > ivx+ivw-50 || y+hpx < ivy+50 || y > ivy+ivh-50 {
+						if x+zw < ivx+50 || x > ivx+ivw-50 || y+zh < ivy+50 || y > ivy+ivh-50 {
 							// Off-screen: fall back to top-right of primary screen
-							x = ivx + ivw - wpx - 24
+							x = ivx + ivw - zw - 24
 							y = ivy + 24
 						}
 					}
 				}
-				// Saved positions are screen coordinates, but SetWindowPos
-				// on a child window expects parent client coordinates.
-				px, py := screenToParent(hwnd, x, y)
-				// Size the native window to the saved zoom so the rounded frame
-				// and the content scale together from the very first paint.
-				// For a child window hWndInsertAfter is ignored.
-				zw, zh := int(winW*model.zoom+0.5), int(winH*model.zoom+0.5)
-				_ = winapi.SetWindowPos(hwnd, winapi.HWND(0), px, py, zw, zh,
-					winapi.SWP_NOACTIVATE)
+				applyWindowLayer(hwnd, model.mini, x, y, zw, zh)
 				attachMu.Lock()
 				attachDone = true
 				attachMu.Unlock()
@@ -178,13 +158,26 @@ func main() {
 		}
 
 		// Reattach if Explorer restarts and replaces the desktop host.
+		// In mini pill mode the window stays always-on-top instead of on WorkerW.
 		reattachToDesktop := func() {
 			app.Post(func() {
+				if model.hwnd == 0 {
+					attachMu.Lock()
+					attachDone = false
+					attachMu.Unlock()
+					attachToDesktop()
+					return
+				}
+				if model.mini {
+					_ = winapi.SetWindowPos(model.hwnd, hwndTopMost, 0, 0, 0, 0,
+						winapi.SWP_NOMOVE|winapi.SWP_NOSIZE|winapi.SWP_NOACTIVATE)
+					return
+				}
 				parent := findDesktopWindow()
 				if parent == 0 {
 					return
 				}
-				if model.hwnd == 0 || parentOf(model.hwnd) != parent {
+				if parentOf(model.hwnd) != parent {
 					attachMu.Lock()
 					attachDone = false
 					attachMu.Unlock()

@@ -170,3 +170,59 @@ func findDesktopWindow() winapi.HWND {
 	// Older Windows versions keep SHELLDLL_DefView directly under Progman.
 	return progman
 }
+
+const (
+	wsPopupFlag     uint32 = 0x80000000
+	wsExToolWindow  uint32 = 0x00000080
+	swpFrameChanged        = 0x0020
+	swpShowWindow          = 0x0040
+)
+
+// hwndTopMost / hwndNoTopMost match Win32 HWND_TOPMOST (-1) and HWND_NOTOPMOST (-2).
+const (
+	hwndTopMost   = ^winapi.HWND(0)
+	hwndNoTopMost = ^winapi.HWND(1)
+)
+
+// applyWindowLayer switches the widget between an always-on-top floating pill
+// (topmost=true, detached from WorkerW so it stays visible above all apps) and
+// a desktop-layer widget (topmost=false, WS_CHILD of WorkerW as before).
+// screenX/screenY are virtual-screen coordinates; the window stays at the exact
+// same screen spot across mode switches.
+func applyWindowLayer(hwnd winapi.HWND, topmost bool, screenX, screenY, w, h int) {
+	if hwnd == 0 {
+		return
+	}
+	if topmost {
+		if parentOf(hwnd) != 0 {
+			_, _ = winapi.SetParent(hwnd, 0)
+		}
+		if style, err := winapi.GetWindowLong(hwnd, winapi.GWL_STYLE); err == nil {
+			next := (uint32(style) &^ uint32(winapi.WS_CHILD)) | wsPopupFlag
+			_, _ = winapi.SetWindowLong(hwnd, winapi.GWL_STYLE, winapi.LONG(next))
+		}
+		if ex, err := winapi.GetWindowLong(hwnd, winapi.GWL_EXSTYLE); err == nil {
+			next := uint32(ex) | uint32(winapi.WS_EX_NOACTIVATE) | wsExToolWindow
+			_, _ = winapi.SetWindowLong(hwnd, winapi.GWL_EXSTYLE, winapi.LONG(next))
+		}
+		_ = winapi.SetWindowPos(hwnd, hwndTopMost, screenX, screenY, w, h,
+			winapi.SWP_NOACTIVATE|swpFrameChanged|swpShowWindow)
+		return
+	}
+
+	parent := findDesktopWindow()
+	if ex, err := winapi.GetWindowLong(hwnd, winapi.GWL_EXSTYLE); err == nil {
+		next := uint32(ex) | uint32(winapi.WS_EX_NOACTIVATE)
+		_, _ = winapi.SetWindowLong(hwnd, winapi.GWL_EXSTYLE, winapi.LONG(next))
+	}
+	if parent != 0 && parentOf(hwnd) != parent {
+		if style, err := winapi.GetWindowLong(hwnd, winapi.GWL_STYLE); err == nil {
+			next := (uint32(style) &^ wsPopupFlag) | uint32(winapi.WS_CHILD)
+			_, _ = winapi.SetWindowLong(hwnd, winapi.GWL_STYLE, winapi.LONG(next))
+		}
+		_, _ = winapi.SetParent(hwnd, parent)
+	}
+	px, py := screenToParent(hwnd, screenX, screenY)
+	_ = winapi.SetWindowPos(hwnd, hwndNoTopMost, px, py, w, h,
+		winapi.SWP_NOACTIVATE|swpFrameChanged|swpShowWindow)
+}
