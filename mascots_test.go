@@ -10,14 +10,14 @@ import (
 
 func TestPickMostRecentAgent(t *testing.T) {
 	t0 := time.Date(2026, 12, 15, 18, 0, 0, 0, time.Local)
-	if got := pickMostRecentAgent(t0.Add(time.Minute), t0, t0); got != agentCodex {
-		t.Errorf("got %q, want %q", got, agentCodex)
+	if got, at := pickMostRecentAgent(t0.Add(time.Minute), t0, t0); got != agentCodex || !at.Equal(t0.Add(time.Minute)) {
+		t.Errorf("got (%q, %v), want %q", got, at, agentCodex)
 	}
-	if got := pickMostRecentAgent(t0, t0.Add(time.Minute), t0); got != agentAnti {
-		t.Errorf("got %q, want %q", got, agentAnti)
+	if got, at := pickMostRecentAgent(t0, t0.Add(time.Minute), t0); got != agentAnti || !at.Equal(t0.Add(time.Minute)) {
+		t.Errorf("got (%q, %v), want %q", got, at, agentAnti)
 	}
-	if got := pickMostRecentAgent(t0, t0, t0.Add(time.Minute)); got != agentTeamo {
-		t.Errorf("got %q, want %q", got, agentTeamo)
+	if got, at := pickMostRecentAgent(t0, t0, t0.Add(time.Minute)); got != agentTeamo || !at.Equal(t0.Add(time.Minute)) {
+		t.Errorf("got (%q, %v), want %q", got, at, agentTeamo)
 	}
 }
 
@@ -32,36 +32,33 @@ func TestSummarizeAgentQuota(t *testing.T) {
 		Anti: &AntiQuota{
 			Available: true,
 			Groups: []AntiGroup{{
-				Buckets: []AntiBucket{{Remaining: 0.90}, {Remaining: 0.35}},
+				Buckets: []AntiBucket{{Remaining: 0.90}, {Remaining: 0.8049}},
 			}},
 		},
 	}
 
 	c := summarizeAgentQuota(agentCodex, d)
-	if !c.Available || c.ValueText != "80%" || math.Abs(c.Remaining-0.80) > 1e-6 {
-		t.Errorf("codex summary = %+v, want 80%% / 0.80", c)
+	if !c.Available || c.ValueText != "80.0%" || math.Abs(c.Remaining-0.80) > 1e-6 {
+		t.Errorf("codex summary = %+v, want 80.0%% / 0.80", c)
 	}
 
 	a := summarizeAgentQuota(agentAnti, d)
-	if !a.Available || a.ValueText != "35%" || math.Abs(a.Remaining-0.35) > 1e-6 {
-		t.Errorf("anti summary = %+v, want 35%% / 0.35", a)
+	if !a.Available || a.ValueText != "80.5%" || math.Abs(a.Remaining-0.8049) > 1e-6 {
+		t.Errorf("anti summary = %+v, want 80.5%% / 0.8049", a)
 	}
 
 	tm := summarizeAgentQuota(agentTeamo, d)
-	if !tm.Available || tm.ValueText != "$12.3" {
-		t.Errorf("teamo summary = %+v, want $12.3", tm)
+	if !tm.Available || tm.ValueText != "$12.35" {
+		t.Errorf("teamo summary = %+v, want $12.35", tm)
 	}
 }
 
-func TestMascotMoodThresholds(t *testing.T) {
-	if mascotMoodForRemaining(0.80) != moodHappy {
-		t.Errorf("0.80 should be moodHappy")
-	}
-	if mascotMoodForRemaining(0.35) != moodCalm {
-		t.Errorf("0.35 should be moodCalm")
-	}
-	if mascotMoodForRemaining(0.10) != moodLow {
-		t.Errorf("0.10 should be moodLow")
+func TestMascotRunStepCycles(t *testing.T) {
+	base := time.UnixMilli(0)
+	for i := 0; i < 4; i++ {
+		if got := mascotRunStep(base.Add(time.Duration(i*mascotRunStepMs) * time.Millisecond)); got != i {
+			t.Errorf("step %d = %d, want %d", i, got, i)
+		}
 	}
 }
 
