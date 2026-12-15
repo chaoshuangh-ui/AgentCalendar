@@ -356,9 +356,9 @@ func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 		return
 	}
 	colW := plotW / float32(n)
-	dot := float32(6)
-	if colW*0.55 < dot {
-		dot = colW * 0.55
+	dot := 5
+	if colW < 12 {
+		dot = 3
 	}
 	rows := int(plotH / dashDotPitch)
 	if rows < 1 {
@@ -367,10 +367,14 @@ func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 
 	for i, day := range d.Days {
 		cx := left + colW*(float32(i)+0.5)
-		w.dashBars = append(w.dashBars, geometry.Rectangle{X: cx - colW/2, Y: top, Width: colW, Height: plotH})
+		colX := float32(math.Round(float64(left + colW*float32(i))))
+		colRight := float32(math.Round(float64(left + colW*float32(i+1))))
+		colWpx := colRight - colX
+		dotX := float32(int(math.Round(float64(cx))) - dot/2)
+		w.dashBars = append(w.dashBars, geometry.Rectangle{X: colX, Y: top, Width: colWpx, Height: plotH})
 
 		if w.hover == hitDashBarMin+i {
-			p.FillRect(geometry.Rect(cx-colW/2, top, colW, plotH),
+			p.FillRect(geometry.Rect(colX, top, colWpx, plotH),
 				graphics.RGB(30, 36, 50))
 		}
 		if day.Total <= 0 || d.YMax <= 0 {
@@ -436,7 +440,7 @@ func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 		for _, name := range dashServiceOrder {
 			for i := 0; i < counts[name] && r < dots; i++ {
 				y := bottom - float32(r+1)*dashDotPitch + 1
-				p.FillRect(geometry.Rect(cx-dot/2, y, dot, dot), dashServiceColors[name])
+				p.FillRect(geometry.Rect(dotX, y, float32(dot), float32(dot)), dashServiceColors[name])
 				r++
 			}
 		}
@@ -509,13 +513,18 @@ func (w *calendarWidget) paintDashTooltip(p gui.Painter, d dashData) {
 
 	const tw float32 = 164
 	th := dashTooltipHeight(serviceRows, len(pairs))
-	px := dashChartX + dashPlotLeftPad + float32(idx)*(dashChartW-dashPlotLeftPad-dashPlotRightPad)/float32(len(d.Days)) + 8
+	plotW := dashChartW - dashPlotLeftPad - dashPlotRightPad
+	colW := plotW / float32(len(d.Days))
+	cx := dashChartX + dashPlotLeftPad + colW*(float32(idx)+0.5)
+	px := cx - tw/2
 	py := dashChartY + 28
-	if px+tw > dashChartX+dashChartW-8 {
-		px -= tw + 16
+	rightEdge := dashChartX + dashChartW - 8
+	leftEdge := dashChartX + 8
+	if px+tw > rightEdge {
+		px = rightEdge - tw
 	}
-	if px < dashChartX+8 {
-		px = dashChartX + 8
+	if px < leftEdge {
+		px = leftEdge
 	}
 	if py+th > dashChartY+dashChartH-6 {
 		py = dashChartY + dashChartH - 6 - th
