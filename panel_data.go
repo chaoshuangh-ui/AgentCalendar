@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -37,9 +38,16 @@ type workSegment struct {
 type workData struct {
 	Day      string                   `json:"day"`                // day DaySec belongs to
 	DaySec   int64                    `json:"day_sec"`            // accumulated work seconds today
+	GoalMin  int                      `json:"goal_min,omitempty"` // daily work goal in minutes (0 -> default 420)
 	History  map[string]int64         `json:"history"`            // date -> work seconds
 	Buckets  map[string][]int64       `json:"buckets,omitempty"`  // date -> 12 two-hour buckets
 	Segments map[string][]workSegment `json:"segments,omitempty"` // legacy, migrated on load
+}
+
+type deadlineItem struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Date  string `json:"date"` // target date YYYY-MM-DD
 }
 
 type weatherLoc struct {
@@ -49,9 +57,10 @@ type weatherLoc struct {
 }
 
 type panelData struct {
-	Todos      []todoItem `json:"todos"`
-	Work       workData   `json:"work"`
-	WeatherLoc weatherLoc `json:"weather_loc"`
+	Todos      []todoItem     `json:"todos"`
+	Deadlines  []deadlineItem `json:"deadlines,omitempty"`
+	Work       workData       `json:"work"`
+	WeatherLoc weatherLoc     `json:"weather_loc"`
 }
 
 // panelState guards panelData because the background tracker and the GUI
@@ -376,12 +385,176 @@ func (p *panelState) todayTodos(today string) []todoItem {
 	return out
 }
 
+// ---- work goal & deadlines ----
+
+const defaultWorkGoalMin = 420 // 7 hours
+
+var workGoalPresetsMin = []int{240, 360, 420, 480, 540, 600} // 4h, 6h, 7h, 8h, 9h, 10h
+
+func (p *panelState) workGoalMin() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.data.Work.GoalMin > 0 {
+		return p.data.Work.GoalMin
+	}
+	return defaultWorkGoalMin
+}
+
+func (p *panelState) workGoalSec() int64 {
+	return int64(p.workGoalMin()) * 60
+}
+
+func (p *panelState) cycleWorkGoal() {
+	p.mu.Lock()
+	cur := p.data.Work.GoalMin
+	if cur <= 0 {
+		cur = defaultWorkGoalMin
+	}
+	next := workGoalPresetsMin[0]
+	for _, m := range workGoalPresetsMin {
+		if m > cur {
+			next = m
+			break
+		}
+	}
+	p.data.Work.GoalMin = next
+	p.mu.Unlock()
+	p.save()
+}
+
+// workGoalStreak counts consecutive days meeting goalSec. If today has already
+// met the goal, today is included; otherwise the streak ending yesterday is
+// returned so an in-progress morning does not prematurely drop the counter.
+func workGoalStreak(today time.Time, todaySec int64, hist map[string]int64, goalSec int64) int {
+	if goalSec <= 0 {
+		return 0
+	}
+	streak := 0
+	startBack := 1
+	if todaySec >= goalSec {
+		streak = 1
+	}
+	for back := startBack; back < 365; back++ {
+		key := today.AddDate(0, 0, -back).Format("2006-01-02")
+		if hist[key] >= goalSec {
+			streak++
+		} else {
+			break
+		}
+	}
+	return streak
+}
+
+func (p *panelState) deadlines() []deadlineItem {
+	p.mu.Lock()
+	out := make([]deadlineItem, len(p.data.Deadlines))
+	copy(out, p.data.Deadlines)
+	p.mu.Unlock()
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Date != out[j].Date {
+			return out[i].Date < out[j].Date
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+func (p *panelState) addDeadline(title, date string) {
+	title = strings.TrimSpace(title)
+	date = strings.TrimSpace(date)
+	if title == "" || date == "" {
+		return
+	}
+	p.mu.Lock()
+	p.data.Deadlines = append(p.data.Deadlines, deadlineItem{
+		ID:    strconv.FormatInt(time.Now().UnixNano(), 10),
+		Title: title,
+		Date:  date,
+	})
+	p.mu.Unlock()
+	p.save()
+}
+
+func (p *panelState) removeDeadline(id string) {
+	p.mu.Lock()
+	for i := range p.data.Deadlines {
+		if p.data.Deadlines[i].ID == id {
+			p.data.Deadlines = append(p.data.Deadlines[:i], p.data.Deadlines[i+1:]...)
+			break
+		}
+	}
+	p.mu.Unlock()
+	p.save()
+}
+
+// deadlineDaysLeft returns (target - today) in whole local calendar days.
+func deadlineDaysLeft(dateStr string, now time.Time) (int, bool) {
+	target, err := time.ParseInLocation("2006-01-02", dateStr, time.Local)
+	if err != nil {
+		return 0, false
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	days := int(math.Round(target.Sub(today).Hours() / 24))
+	return days, true
+}
+
+// parseDeadlineInput accepts free-form input such as "论文截稿 2026-12-30",
+// "组会 12-20", "答辩 12/30", or "投稿 1月15日". When the year is omitted and
+// the date has already passed this year, it rolls forward to next year.
+func parseDeadlineInput(raw string, now time.Time) (string, string, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", "", false
+	}
+	fields := strings.Fields(raw)
+	if len(fields) < 2 {
+		return "", "", false
+	}
+	tryDate := func(tok string) (string, bool) {
+		tok = strings.TrimSpace(tok)
+		if t, err := time.ParseInLocation("2006-01-02", tok, time.Local); err == nil {
+			return t.Format("2006-01-02"), true
+		}
+		if t, err := time.ParseInLocation("2006/1/2", tok, time.Local); err == nil {
+			return t.Format("2006-01-02"), true
+		}
+		norm := strings.NewReplacer("/", "-", "月", "-", "日", "", "号", "").Replace(tok)
+		parts := strings.Split(norm, "-")
+		if len(parts) == 2 {
+			mo, err1 := strconv.Atoi(parts[0])
+			dy, err2 := strconv.Atoi(parts[1])
+			if err1 == nil && err2 == nil && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
+				yr := now.Year()
+				today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+				cand := time.Date(yr, time.Month(mo), dy, 0, 0, 0, 0, time.Local)
+				if cand.Month() == time.Month(mo) && cand.Day() == dy {
+					if cand.Before(today) {
+						cand = time.Date(yr+1, time.Month(mo), dy, 0, 0, 0, 0, time.Local)
+					}
+					return cand.Format("2006-01-02"), true
+				}
+			}
+		}
+		return "", false
+	}
+	// Check last token first ("标题 日期"), then first token ("日期 标题").
+	if d, ok := tryDate(fields[len(fields)-1]); ok {
+		return strings.TrimSpace(strings.Join(fields[:len(fields)-1], " ")), d, true
+	}
+	if d, ok := tryDate(fields[0]); ok {
+		return strings.TrimSpace(strings.Join(fields[1:], " ")), d, true
+	}
+	return "", "", false
+}
+
 // ---- work time tracking ----
 
 const (
-	idlePause   = 10 * time.Minute
-	bucketHours = 2
-	bucketCount = 24 / bucketHours
+	idlePause          = 10 * time.Minute
+	sedentaryResetIdle = 3 * time.Minute // 3+ min away counts as a short break
+	sedentaryWarnSec   = 90 * 60         // 90 min continuous active work triggers gentle reminder
+	bucketHours        = 2
+	bucketCount        = 24 / bucketHours
 
 	// A successful reading is reused for this long; a failed one is retried
 	// much sooner so a transient network hiccup at startup cannot leave the
@@ -391,10 +564,11 @@ const (
 )
 
 type workTracker struct {
-	panel  *panelState
-	notify func()     // requests a repaint; must be safe from any goroutine
-	mu     sync.Mutex // guards the snapshot fields below
-	idle   bool       // true when input has been absent for idlePause
+	panel        *panelState
+	notify       func()     // requests a repaint; must be safe from any goroutine
+	mu           sync.Mutex // guards the snapshot fields below
+	idle         bool       // true when input has been absent for idlePause
+	activeStreak int64      // continuous active seconds since last >=3m break or manual reset
 	// weather state, fetched on a dedicated worker so a slow HTTP request
 	// cannot block work-time tracking or repaints
 	weather     weatherData
@@ -403,6 +577,21 @@ type workTracker struct {
 	weatherBusy bool          // a fetch is in progress
 	weatherReq  chan struct{} // buffered trigger for the weather worker
 	carry       time.Duration // sub-second remainder between ticks
+}
+
+func (t *workTracker) sedentarySec() int64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.activeStreak
+}
+
+func (t *workTracker) resetSedentary() {
+	t.mu.Lock()
+	t.activeStreak = 0
+	t.mu.Unlock()
+	if t.notify != nil {
+		t.notify()
+	}
 }
 
 func (t *workTracker) run(stop <-chan struct{}) {
@@ -454,6 +643,9 @@ func (t *workTracker) run(stop <-chan struct{}) {
 			idle := idleFor >= idlePause
 			t.mu.Lock()
 			t.idle = idle
+			if idleFor >= sedentaryResetIdle {
+				t.activeStreak = 0
+			}
 			t.mu.Unlock()
 
 			didRollover := false
@@ -492,6 +684,9 @@ func (t *workTracker) run(stop <-chan struct{}) {
 					buckets := ensureWorkBuckets(t.panel.data.Work.Buckets, today)
 					buckets[now.Hour()/bucketHours] += secs
 					t.panel.data.Work.DaySec += secs
+					t.mu.Lock()
+					t.activeStreak += secs
+					t.mu.Unlock()
 				}
 			}
 			t.panel.mu.Unlock()

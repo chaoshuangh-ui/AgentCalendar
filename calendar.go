@@ -19,6 +19,7 @@ import (
 // ---- layout constants (DIP) ----
 const (
 	winW, winH   float32 = 400, 520
+	miniH        float32 = 52
 	cardX, cardY float32 = 0, 0
 	cardW, cardH float32 = winW, winH
 	contentX     float32 = 28
@@ -34,20 +35,24 @@ const (
 	navNextX     float32 = 362
 	navY         float32 = 56
 	navR         float32 = 14
-	lockX        float32 = 362
+	lockX        float32 = 363
 	lockY        float32 = 30
-	lockR        float32 = 11
+	lockR        float32 = 10
 
-	// The header's right-hand control cluster, left to right: manual refresh,
-	// zoom out / percentage / zoom in, lock. Clicking the percentage resets to
-	// 100%. Squeezed into the ~116px left between the tabs and the card edge.
-	refreshX, refreshY, refreshR float32 = 266, 30, 9
-	zoomOutX, zoomInX            float32 = 286, 332
+	// The header's right-hand control cluster, left to right: mini collapse,
+	// manual refresh, zoom out / percentage / zoom in, lock.
+	miniX, miniY, miniR          float32 = 254, 30, 9
+	refreshX, refreshY, refreshR float32 = 274, 30, 9
+	zoomOutX, zoomInX            float32 = 294, 340
 	zoomY, zoomR                 float32 = 30, 9
-	zoomLabelX                   float32 = 297
+	zoomLabelX                   float32 = 305
 	zoomLabelY                   float32 = 24
 	zoomLabelW                   float32 = 24
 	zoomLabelH                   float32 = 12
+
+	// Mini pill bar button positions (in 400x52 design space).
+	miniLockX, miniLockY     float32 = 338, 26
+	miniExpandX, miniExpandY float32 = 364, 26
 
 	// Popup geometry. The taller popup fits the day summary plus a quota
 	// section for all three services.
@@ -75,25 +80,28 @@ const (
 	hitZoomIn    = 6
 	hitZoomReset = 7
 	hitRefresh   = 8
+	hitMini      = 9
 	hitDayMin    = 100
 )
 
 // appModel is the shared, mutable state. GUI callbacks are the only writers.
 type appModel struct {
-	data      *AppData
-	monthIdx  int  // 0 = current month, larger = older
-	selected  int  // -1 = no popup, otherwise day index in current month
-	locked    bool // when true, the window cannot be dragged
-	winX      int  // saved window position (screen coordinates), -1 = default
-	winY      int
-	widget    *calendarWidget
-	hwnd      winapi.HWND
-	page      int     // 0 = token dashboard, 1 = daily panel
-	dashRange int     // 0..1 = last 7/30 days
-	zoom      float32 // uniform content zoom, 1 = 100%
-	panel     *panelState
-	tracker   *workTracker
-	app       ui.App
+	data        *AppData
+	monthIdx    int  // 0 = current month, larger = older
+	selected    int  // -1 = no popup, otherwise day index in current month
+	locked      bool // when true, the window cannot be dragged
+	mini        bool // when true, collapsed into 400x52 mini pill bar
+	winX        int  // saved window position (screen coordinates), -1 = default
+	winY        int
+	widget      *calendarWidget
+	hwnd        winapi.HWND
+	page        int     // 0 = token dashboard, 1 = daily panel
+	dashRange   int     // 0..1 = last 7/30 days
+	zoom        float32 // uniform content zoom, 1 = 100%
+	panel       *panelState
+	tracker     *workTracker
+	app         ui.App
+	setMemoMode func(string)
 
 	// Manual refresh state. Both fields are touched only on the GUI thread:
 	// the click handler sets refreshing, and the posted callback clears it.
@@ -106,7 +114,7 @@ type appModel struct {
 }
 
 func (m *appModel) saveSettings() {
-	saveSettings(settings{Locked: m.locked, X: m.winX, Y: m.winY, Zoom: float64(m.zoom)})
+	saveSettings(settings{Locked: m.locked, X: m.winX, Y: m.winY, Zoom: float64(m.zoom), Mini: m.mini})
 }
 
 // applyData installs a freshly loaded snapshot on the GUI thread. Both the
@@ -172,11 +180,27 @@ func (m *appModel) applyWindowSize() {
 		z = 1
 	}
 	w := int(winW*z + 0.5)
-	h := int(winH*z + 0.5)
+	targetH := winH
+	if m.mini {
+		targetH = miniH
+	}
+	h := int(targetH*z + 0.5)
 	// For a desktop child hWndInsertAfter is ignored; keep the current z-order
 	// and position and only change the size.
 	_ = winapi.SetWindowPos(m.hwnd, winapi.HWND(0), 0, 0, w, h,
 		winapi.SWP_NOMOVE|winapi.SWP_NOACTIVATE|winapi.SWP_NOZORDER)
+}
+
+func (w *calendarWidget) toggleMini() {
+	m := w.model
+	m.mini = !m.mini
+	m.selected = -1
+	w.workTipIdx = -1
+	w.dashTip = -1
+	w.todoInputActive = false
+	m.saveSettings()
+	m.applyWindowSize()
+	w.RequestPaint()
 }
 
 // setZoom clamps and persists a new zoom level. One-decimal steps keep the
@@ -254,6 +278,16 @@ func (m *appModel) hitTest(widgetPos geometry.Point, popupOpen bool) int {
 	}
 	dp := w.designPos(widgetPos)
 
+	if m.mini {
+		if pointInCircle(dp, miniExpandX, miniExpandY, 13) {
+			return hitMini
+		}
+		if pointInCircle(dp, miniLockX, miniLockY, 11) {
+			return hitLock
+		}
+		return hitNone
+	}
+
 	if popupOpen {
 		if pointInCircle(dp, popupCloseX, popupCloseY, popupCloseR) {
 			return hitClose
@@ -269,6 +303,9 @@ func (m *appModel) hitTest(widgetPos geometry.Point, popupOpen bool) int {
 	}
 	if pointInRect(dp, tabPanelX, tabY, tabW, tabH) {
 		return hitTabPanel
+	}
+	if pointInCircle(dp, miniX, miniY, miniR) {
+		return hitMini
 	}
 	if pointInCircle(dp, lockX, lockY, lockR) {
 		return hitLock
@@ -374,11 +411,19 @@ func (v *calendarView) Mount(ui.BuildContext) gui.Widget {
 			m.selected = -1
 		case a == hitTodoInput:
 			w.beginTodoInput()
+		case a == hitWorkGoal:
+			m.panel.cycleWorkGoal()
+		case a == hitWorkPill:
+			if m.tracker != nil && m.tracker.sedentarySec() >= sedentaryWarnSec {
+				m.tracker.resetSedentary()
+			}
+		case a == hitDeadlineAdd:
+			w.beginDeadlineInput()
 		case a >= hitWorkPoint && a < hitTodoToggle:
 			// Click pins the tooltip so the value stays readable after the
 			// mouse moves away; any other click dismisses it.
 			w.workTipIdx = a - hitWorkPoint
-		case a >= hitTodoToggle && a < hitTodoDel:
+		case a >= hitTodoToggle && a < hitDeadlineDel:
 			today := time.Now().Format("2006-01-02")
 			items := m.panel.todayTodos(today)
 			i := a - hitTodoToggle
@@ -386,6 +431,12 @@ func (v *calendarView) Mount(ui.BuildContext) gui.Widget {
 				m.panel.toggleTodo(items[i].ID)
 			}
 			w.todoInputActive = false
+		case a >= hitDeadlineDel && a < hitTodoDel:
+			dls := m.panel.deadlines()
+			i := a - hitDeadlineDel
+			if i < len(dls) {
+				m.panel.removeDeadline(dls[i].ID)
+			}
 		// Keep the panel ranges from swallowing the chart-bar actions above
 		// 1000; otherwise clicking a bar would be treated as a todo deletion
 		// and the day tooltip could never be pinned.
@@ -409,6 +460,8 @@ func (v *calendarView) Mount(ui.BuildContext) gui.Widget {
 			m.selected = -1
 		case a == hitClose:
 			m.selected = -1
+		case a == hitMini:
+			w.toggleMini()
 		case a == hitLock:
 			m.locked = !m.locked
 			m.saveSettings()
@@ -686,6 +739,11 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 
 	p.SetTransform(geometry.Scale(w.scaleK, w.scaleK))
 
+	if m.mini {
+		w.paintMiniBar(p)
+		return
+	}
+
 	// The card fills the entire client. Nothing is painted outside its
 	// rounded outline, so the window is cut into a rounded rectangle: the
 	// four corners are arc-shaped and transparent, the edges stay opaque.
@@ -708,6 +766,156 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 
 	w.paintDashHeader(p)
 	w.paintDashboard(p)
+}
+
+// paintMiniButton draws the collapse-to-pill toggle in the widget header.
+func (w *calendarWidget) paintMiniButton(p gui.Painter) {
+	bg := graphics.RGBA(38, 43, 57, 255)
+	fg := graphics.RGB(160, 168, 186)
+	if w.hover == hitMini {
+		bg = graphics.RGBA(72, 78, 100, 255)
+		fg = graphics.RGB(236, 240, 248)
+	}
+	p.FillEllipse(geometry.Point{X: miniX, Y: miniY}, miniR, miniR, bg)
+	// Compact upward chevron indicating collapse into top pill bar.
+	p.DrawLine(geometry.Point{X: miniX - 3.5, Y: miniY + 1.5}, geometry.Point{X: miniX, Y: miniY - 2}, 1.7, fg)
+	p.DrawLine(geometry.Point{X: miniX, Y: miniY - 2}, geometry.Point{X: miniX + 3.5, Y: miniY + 1.5}, 1.7, fg)
+}
+
+// paintMiniBar renders the collapsed 400x52 pill bar: live clock, today's work
+// duration + mini goal bar, nearest DDL badge, 3-service quota dots, lock, and
+// expand button.
+func (w *calendarWidget) paintMiniBar(p gui.Painter) {
+	m := w.model
+	pill := geometry.Rect(0, 0, winW, miniH)
+	p.FillRoundRect(pill, 22, graphics.RGBA(19, 22, 30, 255))
+	p.DrawRoundRect(pill, 22, 1, graphics.RGBA(54, 60, 78, 255))
+
+	var sec int64
+	var idle bool
+	var sedSec int64
+	if m.tracker != nil {
+		_, sec, _, _, _, idle = m.tracker.snapshot()
+		sedSec = m.tracker.sedentarySec()
+	}
+	goalSec := int64(defaultWorkGoalMin * 60)
+	if m.panel != nil {
+		goalSec = m.panel.workGoalSec()
+	}
+
+	// Status dot (left): mint when goal met, warm amber when sedentary, gray when paused.
+	dotCol := graphics.RGB(139, 124, 255)
+	if idle {
+		dotCol = graphics.RGB(150, 134, 108)
+	} else if sedSec >= sedentaryWarnSec {
+		dotCol = graphics.RGB(255, 178, 118)
+	} else if sec >= goalSec {
+		dotCol = graphics.RGB(82, 206, 152)
+	}
+	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, 4, 4, dotCol)
+
+	// Live clock.
+	text(p, time.Now().Format("15:04"), 34, 11, 58, 30, 17,
+		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
+
+	// Today's work time + compact goal progress bar.
+	text(p, formatDuration(sec), 98, 10, 74, 20, 12,
+		typography.FontWeightSemibold, graphics.RGB(214, 220, 236), typography.TextAlignBegin)
+	p.FillRoundRect(geometry.Rect(98, 34, 70, 3.5), 2, graphics.RGBA(44, 50, 66, 255))
+	if goalSec > 0 && sec > 0 {
+		frac := float32(sec) / float32(goalSec)
+		if frac > 1 {
+			frac = 1
+		}
+		fw := 70 * frac
+		if fw < 3.5 {
+			fw = 3.5
+		}
+		p.FillRoundRect(geometry.Rect(98, 34, fw, 3.5), 2, dotCol)
+	}
+
+	// Nearest upcoming deadline badge (if any).
+	if m.panel != nil {
+		dls := m.panel.deadlines()
+		if len(dls) > 0 {
+			now := time.Now()
+			pick := dls[0]
+			for _, it := range dls {
+				if d, ok := deadlineDaysLeft(it.Date, now); ok && d >= 0 {
+					pick = it
+					break
+				}
+			}
+			days, ok := deadlineDaysLeft(pick.Date, now)
+			tag := pick.Date
+			bg := graphics.RGBA(54, 48, 96, 255)
+			fg := graphics.RGB(196, 188, 255)
+			if ok {
+				switch {
+				case days < 0:
+					tag = "超" + itoa(-days) + "d"
+					bg = graphics.RGBA(86, 44, 52, 255)
+					fg = graphics.RGB(236, 156, 166)
+				case days == 0:
+					tag = "今天"
+					bg = graphics.RGBA(126, 64, 44, 255)
+					fg = graphics.RGB(255, 212, 168)
+				case days <= 7:
+					tag = itoa(days) + "d"
+					bg = graphics.RGBA(104, 68, 38, 255)
+					fg = graphics.RGB(246, 198, 138)
+				default:
+					tag = itoa(days) + "d"
+				}
+			}
+			p.FillRoundRect(geometry.Rect(178, 14, 92, 24), 10, bg)
+			text(p, pick.Title+" · "+tag, 184, 14, 80, 24, 9.5,
+				typography.FontWeightSemibold, fg, typography.TextAlignCenter)
+		}
+	}
+
+	// Three-service remaining quota dots (Codex, Anti, Teamo).
+	var q DayQuota
+	if m.data != nil {
+		q = dayQuotaFromData(m.data)
+	}
+	dotFracs := [3]float64{1 - q.Codex, 1 - q.Anti, 1 - q.Teamo}
+	for i, f := range dotFracs {
+		cx := float32(284 + i*14)
+		r, g, b, _ := quotaColor(f).RGBA()
+		p.FillEllipse(geometry.Point{X: cx, Y: miniH / 2}, 4, 4, graphics.RGB(byte(r>>8), byte(g>>8), byte(b>>8)))
+	}
+
+	// Mini lock button.
+	lockBg := graphics.RGBA(38, 43, 57, 255)
+	if w.hover == hitLock {
+		lockBg = graphics.RGBA(56, 62, 82, 255)
+	}
+	if m.locked {
+		lockBg = graphics.RGBA(78, 60, 120, 255)
+	}
+	p.FillEllipse(geometry.Point{X: miniLockX, Y: miniLockY}, 10, 10, lockBg)
+	lockCol := graphics.RGB(160, 168, 186)
+	if m.locked {
+		lockCol = graphics.RGB(226, 216, 255)
+	}
+	p.FillRoundRect(geometry.Rect(miniLockX-4, miniLockY-1, 8, 6), 2, lockCol)
+	p.DrawLine(geometry.Point{X: miniLockX - 2.5, Y: miniLockY - 1}, geometry.Point{X: miniLockX - 2.5, Y: miniLockY - 4.5}, 1.4, lockCol)
+	p.DrawLine(geometry.Point{X: miniLockX - 2.5, Y: miniLockY - 4.5}, geometry.Point{X: miniLockX + 2.5, Y: miniLockY - 4.5}, 1.4, lockCol)
+	if m.locked {
+		p.DrawLine(geometry.Point{X: miniLockX + 2.5, Y: miniLockY - 4.5}, geometry.Point{X: miniLockX + 2.5, Y: miniLockY - 1}, 1.4, lockCol)
+	}
+
+	// Expand button (downward chevron).
+	expBg := graphics.RGBA(54, 48, 96, 255)
+	expFg := graphics.RGB(214, 208, 255)
+	if w.hover == hitMini {
+		expBg = graphics.RGBA(96, 78, 176, 255)
+		expFg = graphics.RGB(248, 246, 255)
+	}
+	p.FillEllipse(geometry.Point{X: miniExpandX, Y: miniExpandY}, 11, 11, expBg)
+	p.DrawLine(geometry.Point{X: miniExpandX - 4, Y: miniExpandY - 1.5}, geometry.Point{X: miniExpandX, Y: miniExpandY + 2.5}, 1.8, expFg)
+	p.DrawLine(geometry.Point{X: miniExpandX, Y: miniExpandY + 2.5}, geometry.Point{X: miniExpandX + 4, Y: miniExpandY - 1.5}, 1.8, expFg)
 }
 
 func (w *calendarWidget) paintHeader(p gui.Painter) {

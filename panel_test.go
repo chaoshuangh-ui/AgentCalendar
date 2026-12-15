@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/golang-gui/goui/core/geometry"
+)
 
 func TestPanelLayoutFitsInsideCard(t *testing.T) {
 	if todoInputY+todoInputH > winH-12 {
@@ -11,8 +16,83 @@ func TestPanelLayoutFitsInsideCard(t *testing.T) {
 		t.Errorf("scrollable viewport bottom %.0f overlaps todo input top %.0f",
 			panelContentBottom, todoInputY)
 	}
-	if todoCardY+todoMinCardH > panelContentBottom {
-		t.Errorf("empty todo card bottom %.0f exceeds viewport bottom %.0f",
-			todoCardY+todoMinCardH, panelContentBottom)
+	emptyTop := todoCardTop(nil)
+	if emptyTop <= deadlineCardY+deadlineMinCardH {
+		t.Errorf("todo card top %.0f overlaps empty deadlines card bottom %.0f",
+			emptyTop, deadlineCardY+deadlineMinCardH)
+	}
+	twoTop := todoCardTop([]deadlineItem{{ID: "1"}, {ID: "2"}})
+	if twoTop <= emptyTop {
+		t.Errorf("todo card should shift down when deadlines grow: empty=%.0f two=%.0f", emptyTop, twoTop)
+	}
+	if miniExpandX+11 > winW || miniLockX >= miniExpandX {
+		t.Errorf("mini bar controls out of bounds: lock=%.0f expand=%.0f winW=%.0f", miniLockX, miniExpandX, winW)
+	}
+}
+
+func TestParseDeadlineInput(t *testing.T) {
+	now := time.Date(2026, 12, 15, 18, 0, 0, 0, time.Local)
+	cases := []struct {
+		in        string
+		wantTitle string
+		wantDate  string
+		wantOK    bool
+	}{
+		{"论文截稿 2026-12-30", "论文截稿", "2026-12-30", true},
+		{"组会 12-20", "组会", "2026-12-20", true},
+		{"答辩 12/31", "答辩", "2026-12-31", true},
+		{"春节放假 1月28日", "春节放假", "2027-01-28", true},
+		{"2026-12-25 圣诞汇报", "圣诞汇报", "2026-12-25", true},
+		{"只有标题没有日期", "", "", false},
+		{"坏日期 13-40", "", "", false},
+	}
+	for _, tc := range cases {
+		title, date, ok := parseDeadlineInput(tc.in, now)
+		if ok != tc.wantOK || title != tc.wantTitle || date != tc.wantDate {
+			t.Errorf("parseDeadlineInput(%q) = (%q, %q, %v), want (%q, %q, %v)",
+				tc.in, title, date, ok, tc.wantTitle, tc.wantDate, tc.wantOK)
+		}
+	}
+}
+
+func TestWorkGoalStreak(t *testing.T) {
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.Local)
+	goal := int64(7 * 3600)
+	hist := map[string]int64{
+		"2026-12-14": 8 * 3600,
+		"2026-12-13": 7 * 3600,
+		"2026-12-12": 4 * 3600,
+	}
+	if got := workGoalStreak(now, 2*3600, hist, goal); got != 2 {
+		t.Errorf("in-progress morning streak = %d, want 2", got)
+	}
+	if got := workGoalStreak(now, 7*3600+60, hist, goal); got != 3 {
+		t.Errorf("goal-met today streak = %d, want 3", got)
+	}
+}
+
+func TestSedentaryReset(t *testing.T) {
+	tr := &workTracker{activeStreak: sedentaryWarnSec + 120}
+	if tr.sedentarySec() < sedentaryWarnSec {
+		t.Fatalf("expected sedentary streak >= warn threshold")
+	}
+	tr.resetSedentary()
+	if tr.sedentarySec() != 0 {
+		t.Errorf("sedentarySec after reset = %d, want 0", tr.sedentarySec())
+	}
+}
+
+func TestMiniHitTest(t *testing.T) {
+	m := &appModel{mini: true}
+	w := &calendarWidget{model: m, scaleK: 1}
+	m.widget = w
+	if got := m.hitTest(geometry.Point{X: miniExpandX, Y: miniExpandY}, false); got != hitMini {
+		t.Errorf("mini expand hit = %d, want %d", got, hitMini)
+	}
+	if got := m.hitTest(geometry.Point{X: miniLockX, Y: miniLockY}, false); got != hitLock {
+		t.Errorf("mini lock hit = %d, want %d", got, hitLock)
+	}
+	if got := m.hitTest(geometry.Point{X: 120, Y: 26}, false); got != hitNone {
+		t.Errorf("mini drag body hit = %d, want %d", got, hitNone)
 	}
 }

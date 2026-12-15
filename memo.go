@@ -11,23 +11,55 @@ import (
 	"github.com/golang-gui/goui/ui"
 )
 
-// newMemoInputView builds the small, activatable window used to type a task.
-// Chinese IME works here because this window is a normal top-level window.
+const (
+	memoModeTodo     = "todo"
+	memoModeDeadline = "deadline"
+)
+
+// newMemoInputView builds the small, activatable window used to type a task
+// or a deadline. Chinese IME works here because this window is a normal
+// top-level window.
 func newMemoInputView(m *appModel) ui.View {
 	// Keep the state source outside the build callback: a View can be rebuilt,
 	// which would otherwise drop in-progress text and strand the callbacks.
 	text := ui.MakeState("")
+	mode := ui.MakeState(memoModeTodo)
+	hint := ui.MakeState("")
+	m.setMemoMode = func(next string) {
+		mode.Set(next)
+		hint.Set("")
+		text.Set("")
+	}
 	return ui.Build(func() ui.View {
+		curMode := mode.Get()
 		commit := func() {
-			m.panel.addTodo(text.Get(), time.Now().Format("2006-01-02"))
+			raw := text.Get()
+			if curMode == memoModeDeadline {
+				title, date, ok := parseDeadlineInput(raw, time.Now())
+				if !ok {
+					hint.Set("格式示例：论文截稿 12-30 或 2026-12-30")
+					return
+				}
+				m.panel.addDeadline(title, date)
+			} else {
+				m.panel.addTodo(raw, time.Now().Format("2006-01-02"))
+			}
 			text.Set("")
+			hint.Set("")
 			m.hideMemoInput()
+		}
+
+		titleLabel := "新任务"
+		placeholder := "输入任务，回车添加（支持中文）"
+		if curMode == memoModeDeadline {
+			titleLabel = "新倒计时 (DDL)"
+			placeholder = "例如：论文截稿 12-30 或 组会 1月15日"
 		}
 
 		field := ui.TextInput().
 			ID("memo-text").
 			BindText(&text).
-			Placeholder("输入任务，回车添加（支持中文）").
+			Placeholder(placeholder).
 			OnSubmit(commit)
 
 		confirm := ui.Button("添加").
@@ -38,14 +70,19 @@ func newMemoInputView(m *appModel) ui.View {
 			ID("memo-cancel").
 			OnClick(func() {
 				text.Set("")
+				hint.Set("")
 				m.hideMemoInput()
 			})
 
-		return ui.VBox(
-			ui.Label("新任务").Style("memo-title"),
+		children := []ui.View{
+			ui.Label(titleLabel).Style("memo-title"),
 			field,
-			ui.HBox(cancel, confirm).Spacing(10).MainAlign(layout.MainEnd),
-		).Spacing(12).CrossAlign(layout.CrossStretch).Padding(16)
+		}
+		if msg := hint.Get(); msg != "" {
+			children = append(children, ui.Label(msg))
+		}
+		children = append(children, ui.HBox(cancel, confirm).Spacing(10).MainAlign(layout.MainEnd))
+		return ui.VBox(children...).Spacing(10).CrossAlign(layout.CrossStretch).Padding(14)
 	})
 }
 

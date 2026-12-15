@@ -273,6 +273,7 @@ func (w *calendarWidget) paintDashHeader(p gui.Painter) {
 		text(p, "更新 "+m.lastRefresh.Format("15:04:05"), 250, 48, 122, 18, 8,
 			typography.FontWeightRegular, graphics.RGB(110, 120, 142), typography.TextAlignEnd)
 	}
+	w.paintMiniButton(p)
 	w.paintRefresh(p)
 	w.paintLock(p)
 	w.paintZoomControls(p)

@@ -20,18 +20,21 @@ const (
 	hitTabCal      = 20
 	hitTabPanel    = 21
 	hitTodoInput   = 22
+	hitWorkGoal    = 23
+	hitWorkPill    = 24
+	hitDeadlineAdd = 25
 	hitWorkPoint   = 600 // 600..606 = the seven chart points
 	hitTodoToggle  = 700 // 700+i
+	hitDeadlineDel = 800 // 800+i
 	hitTodoDel     = 900 // 900+i
 	workPointCount = 7
 )
 
 // ---- panel layout constants (design space) ----
 const (
-	// Two 52-wide tabs with an 8 gap span 112, centred in the 400-wide
-	// window: (400-112)/2 = 144.
-	tabCalX, tabPanelX float32 = 144, 204
-	tabY, tabW, tabH   float32 = 20, 52, 20
+	// Compact two-tab switcher leaving room for the mini-collapse and right controls.
+	tabCalX, tabPanelX float32 = 136, 190
+	tabY, tabW, tabH   float32 = 20, 48, 20
 
 	// The scrollable content region sits between the fixed header and the
 	// fixed "add task" input at the bottom.
@@ -44,14 +47,21 @@ const (
 	weatherCardW, weatherCardH float32 = 344, 68
 
 	workCardX, workCardY float32 = 28, 206
-	workCardW, workCardH float32 = 344, 136
+	workCardW, workCardH float32 = 344, 152
 
-	todoCardX, todoCardY float32 = 28, 368
-	todoCardW            float32 = 344
-	todoMinCardH         float32 = 100
+	deadlineSectionY float32 = workCardY + workCardH + 8
+	deadlineCardX    float32 = 28
+	deadlineCardY    float32 = deadlineSectionY + 18
+	deadlineCardW    float32 = 344
+	deadlineRowH     float32 = 24
+	deadlineMinCardH float32 = 34
+	deadlineDelX     float32 = 356
+
+	todoCardX    float32 = 28
+	todoCardW    float32 = 344
+	todoMinCardH float32 = 100
 
 	todoRowH     float32 = 20
-	todoRowTop   float32 = 372
 	todoCheckX   float32 = 46
 	todoDelX     float32 = 356
 	todoTextSize float32 = 11
@@ -67,6 +77,21 @@ const (
 	todoInputX, todoInputY float32 = 28, 478
 	todoInputW, todoInputH float32 = 344, 24
 )
+
+func deadlineCardHeight(items []deadlineItem) float32 {
+	if len(items) == 0 {
+		return deadlineMinCardH
+	}
+	return float32(len(items))*deadlineRowH + 12
+}
+
+func todoSectionY(deadlines []deadlineItem) float32 {
+	return deadlineCardY + deadlineCardHeight(deadlines) + 8
+}
+
+func todoCardTop(deadlines []deadlineItem) float32 {
+	return todoSectionY(deadlines) + 18
+}
 
 // todoTextLineCount measures how many wrapped lines a memo needs in the todo
 // text column. WrapWordChar breaks CJK text (which has no spaces) as well as
@@ -104,19 +129,20 @@ type todoRowLayout struct {
 	total   float32
 }
 
-func computeTodoRows(items []todoItem) todoRowLayout {
+func computeTodoRows(items []todoItem, cardTop float32) todoRowLayout {
 	r := todoRowLayout{
 		tops:    make([]float32, len(items)),
 		heights: make([]float32, len(items)),
 	}
-	y := todoRowTop
+	rowStart := cardTop + 6
+	y := rowStart
 	for i, it := range items {
 		h := todoRowHeight(it.Text)
 		r.tops[i] = y
 		r.heights[i] = h
 		y += h
 	}
-	r.total = y - todoRowTop
+	r.total = y - rowStart
 	return r
 }
 
@@ -134,8 +160,8 @@ func todoCardHeightFromRows(rows todoRowLayout) float32 {
 	return h
 }
 
-func todoCardHeight(items []todoItem) float32 {
-	return todoCardHeightFromRows(computeTodoRows(items))
+func todoCardHeight(items []todoItem, cardTop float32) float32 {
+	return todoCardHeightFromRows(computeTodoRows(items, cardTop))
 }
 
 // clampPanelScroll keeps the scroll offset inside the content that currently
@@ -157,6 +183,15 @@ func (w *calendarWidget) panelHitTest(p geometry.Point) int {
 	cp := geometry.Point{X: p.X, Y: p.Y + w.panelScroll}
 	m := w.model
 
+	// Work goal cycle button (right side of WORK TIME section header).
+	if pointInRect(cp, 210, 184, 166, 20) {
+		return hitWorkGoal
+	}
+	// Work status / sedentary reminder pill.
+	if pointInRect(cp, workCardX+workCardW-104, workCardY+20, 88, 24) {
+		return hitWorkPill
+	}
+
 	// Chart points: a small hover/click target around each plotted value.
 	for i := 0; i < workPointCount; i++ {
 		if pointInCircle(cp, w.workPoints[i].X, w.workPoints[i].Y, 9) {
@@ -164,9 +199,21 @@ func (w *calendarWidget) panelHitTest(p geometry.Point) int {
 		}
 	}
 
+	// Deadlines add button and per-row delete circles.
+	if pointInRect(cp, 316, deadlineSectionY-2, 58, 18) {
+		return hitDeadlineAdd
+	}
+	dls := m.panel.deadlines()
+	for i := range dls {
+		cy := deadlineCardY + 6 + float32(i)*deadlineRowH + deadlineRowH/2
+		if pointInCircle(cp, deadlineDelX, cy, 9) {
+			return hitDeadlineDel + i
+		}
+	}
+
 	today := time.Now().Format("2006-01-02")
 	items := m.panel.todayTodos(today)
-	rows := computeTodoRows(items)
+	rows := computeTodoRows(items, todoCardTop(dls))
 	for i := range items {
 		cy := todoRowCenterY(rows, i)
 		if pointInCircle(cp, todoCheckX, cy, 9) {
@@ -182,8 +229,10 @@ func (w *calendarWidget) panelHitTest(p geometry.Point) int {
 // maxPanelScroll is the distance needed to reveal the bottom of the content.
 func (w *calendarWidget) maxPanelScroll() float32 {
 	today := time.Now().Format("2006-01-02")
+	dls := w.model.panel.deadlines()
 	items := w.model.panel.todayTodos(today)
-	max := todoCardY + todoCardHeight(items) - panelContentBottom
+	cardTop := todoCardTop(dls)
+	max := cardTop + todoCardHeight(items, cardTop) - panelContentBottom
 	if max < 0 {
 		return 0
 	}
@@ -193,8 +242,10 @@ func (w *calendarWidget) maxPanelScroll() float32 {
 // panelContentHeight is the full height of the scrollable content surface.
 func (w *calendarWidget) panelContentHeight() float32 {
 	today := time.Now().Format("2006-01-02")
+	dls := w.model.panel.deadlines()
 	items := w.model.panel.todayTodos(today)
-	h := todoCardY + todoCardHeight(items) - panelContentTop
+	cardTop := todoCardTop(dls)
+	h := cardTop + todoCardHeight(items, cardTop) - panelContentTop
 	if h < panelViewH {
 		return panelViewH
 	}
@@ -238,6 +289,7 @@ func (w *calendarWidget) paintPanel(p gui.Painter) {
 	p.SetTransform(geometry.Scale(w.scaleK, w.scaleK).Translate(0, -w.panelScroll))
 	w.paintWeather(p, weather)
 	w.paintWork(p, sec, hist, idle)
+	w.paintDeadlines(p)
 	w.paintTodos(p)
 	p.Restore()
 
@@ -258,6 +310,7 @@ func (w *calendarWidget) paintPanelHeader(p gui.Painter) {
 		typography.FontWeightSemibold, graphics.RGB(242, 244, 248), typography.TextAlignBegin)
 
 	w.paintTabs(p)
+	w.paintMiniButton(p)
 	w.paintRefresh(p)
 	w.paintLock(p)
 	w.paintZoomControls(p)
@@ -410,19 +463,39 @@ func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
 		typography.FontWeightRegular, graphics.RGB(150, 160, 182), typography.TextAlignEnd)
 }
 
-// paintWork shows today's total plus a 7-day line chart. The plotted points
-// are cached so hover hit-testing and the tooltip use identical coordinates.
+// paintWork shows today's total, goal progress bar, sedentary reminder pill,
+// and a 7-day line chart. The plotted points are cached so hover hit-testing
+// and the tooltip use identical coordinates.
 func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int64, idle bool) {
-	panelSection(p, "WORK TIME", 188, "")
+	goalSec := w.model.panel.workGoalSec()
+	goalH := float64(goalSec) / 3600.0
+	pct := 0
+	if goalSec > 0 {
+		pct = int(math.Round(float64(sec) / float64(goalSec) * 100))
+	}
+	streak := workGoalStreak(time.Now(), sec, hist, goalSec)
+	goalLabel := fmt.Sprintf("目标 %gh · %d%%", goalH, pct)
+	if streak > 0 {
+		goalLabel = fmt.Sprintf("连续%d天 · 目标 %gh", streak, goalH)
+	}
+	if w.hover == hitWorkGoal {
+		goalLabel += " ↻"
+	}
+	panelSection(p, "WORK TIME", 188, goalLabel)
 
 	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(27, 31, 42, 255))
 
 	text(p, "今日工作", workCardX+16, workCardY+6, 120, 16, 9,
 		typography.FontWeightRegular, graphics.RGB(120, 130, 150), typography.TextAlignBegin)
-	text(p, formatDuration(sec), workCardX+16, workCardY+20, 200, 36, 25,
+	text(p, formatDuration(sec), workCardX+16, workCardY+19, 200, 34, 24,
 		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
 
+	sedSec := int64(0)
+	if w.model.tracker != nil {
+		sedSec = w.model.tracker.sedentarySec()
+	}
 	running := !idle
+	sedentary := running && sedSec >= sedentaryWarnSec
 	pillBg := graphics.RGBA(40, 92, 72, 255)
 	pillFg := graphics.RGB(150, 226, 190)
 	pillLabel := "计时中"
@@ -430,17 +503,46 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 		pillBg = graphics.RGBA(92, 68, 40, 255)
 		pillFg = graphics.RGB(232, 194, 140)
 		pillLabel = "已暂停"
+	} else if sedentary {
+		pillBg = graphics.RGBA(116, 60, 40, 255)
+		if w.hover == hitWorkPill {
+			pillBg = graphics.RGBA(136, 74, 50, 255)
+		}
+		pillFg = graphics.RGB(255, 204, 158)
+		pillLabel = fmt.Sprintf("久坐 %dm", sedSec/60)
 	}
-	p.FillRoundRect(geometry.Rect(workCardX+workCardW-104, workCardY+22, 88, 24), 12, pillBg)
-	text(p, pillLabel, workCardX+workCardW-104, workCardY+22, 88, 24, 10,
+	p.FillRoundRect(geometry.Rect(workCardX+workCardW-104, workCardY+20, 88, 24), 12, pillBg)
+	text(p, pillLabel, workCardX+workCardW-104, workCardY+20, 88, 24, 10,
 		typography.FontWeightSemibold, pillFg, typography.TextAlignCenter)
 
-	text(p, "近 7 天 · 小时", workCardX+16, workCardY+60, 200, 14, 9,
+	// Daily goal progress bar.
+	barX, barY, barW, barH := workCardX+16, workCardY+56, workCardW-32, float32(4)
+	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2, graphics.RGBA(44, 50, 66, 255))
+	frac := float32(0)
+	if goalSec > 0 {
+		frac = float32(sec) / float32(goalSec)
+		if frac > 1 {
+			frac = 1
+		}
+	}
+	if frac > 0 {
+		fillW := barW * frac
+		if fillW < 4 {
+			fillW = 4
+		}
+		barCol := graphics.RGB(139, 124, 255)
+		if sec >= goalSec {
+			barCol = graphics.RGB(82, 206, 152)
+		}
+		p.FillRoundRect(geometry.Rect(barX, barY, fillW, barH), 2, barCol)
+	}
+
+	text(p, "近 7 天 · 小时", workCardX+16, workCardY+68, 200, 14, 9,
 		typography.FontWeightRegular, graphics.RGB(120, 130, 150), typography.TextAlignBegin)
 
 	chartLeft := workCardX + 22
 	chartRight := workCardX + workCardW - 22
-	chartTop := workCardY + 80
+	chartTop := workCardY + 88
 	chartBottom := workCardY + workCardH - 20
 
 	for gi := 0; gi < 3; gi++ {
@@ -604,17 +706,88 @@ func (w *calendarWidget) paintScrollControls(p gui.Painter) {
 	p.FillRoundRect(rail, 4, graphics.RGB(104, 96, 142))
 }
 
+func (w *calendarWidget) paintDeadlines(p gui.Painter) {
+	addCol := graphics.RGB(130, 140, 166)
+	if w.hover == hitDeadlineAdd {
+		addCol = graphics.RGB(210, 204, 255)
+	}
+	panelSection(p, "DEADLINES", deadlineSectionY, "")
+	text(p, "+ 添加", 316, deadlineSectionY, 56, 14, 9,
+		typography.FontWeightSemibold, addCol, typography.TextAlignEnd)
+
+	items := w.model.panel.deadlines()
+	h := deadlineCardHeight(items)
+	p.FillRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, graphics.RGBA(27, 31, 42, 255))
+
+	if len(items) == 0 {
+		text(p, "暂无倒计时 · 点击右上角 + 添加", deadlineCardX+14, deadlineCardY, deadlineCardW-28, h, 10.5,
+			typography.FontWeightRegular, graphics.RGB(110, 120, 142), typography.TextAlignCenter)
+		return
+	}
+
+	now := time.Now()
+	for i, it := range items {
+		rowY := deadlineCardY + 6 + float32(i)*deadlineRowH
+		cy := rowY + deadlineRowH/2
+
+		days, ok := deadlineDaysLeft(it.Date, now)
+		badgeText := it.Date
+		badgeBg := graphics.RGBA(54, 48, 96, 255)
+		badgeFg := graphics.RGB(196, 188, 255)
+		if ok {
+			switch {
+			case days < 0:
+				badgeText = fmt.Sprintf("超%dd", -days)
+				badgeBg = graphics.RGBA(86, 44, 52, 255)
+				badgeFg = graphics.RGB(236, 156, 166)
+			case days == 0:
+				badgeText = "今天"
+				badgeBg = graphics.RGBA(126, 64, 44, 255)
+				badgeFg = graphics.RGB(255, 212, 168)
+			case days <= 7:
+				badgeText = fmt.Sprintf("%dd", days)
+				badgeBg = graphics.RGBA(104, 68, 38, 255)
+				badgeFg = graphics.RGB(246, 198, 138)
+			default:
+				badgeText = fmt.Sprintf("%dd", days)
+			}
+		}
+
+		// Accent dot + title
+		p.FillEllipse(geometry.Point{X: deadlineCardX + 16, Y: cy}, 3, 3, badgeFg)
+		text(p, it.Title, deadlineCardX+26, rowY, 218, deadlineRowH, 11,
+			typography.FontWeightRegular, graphics.RGB(228, 233, 244), typography.TextAlignBegin)
+
+		// Countdown pill
+		p.FillRoundRect(geometry.Rect(284, cy-9, 54, 18), 9, badgeBg)
+		text(p, badgeText, 284, cy-9, 54, 18, 9.5,
+			typography.FontWeightSemibold, badgeFg, typography.TextAlignCenter)
+
+		// Delete circle
+		delBg := graphics.RGBA(44, 50, 66, 255)
+		if w.hover == hitDeadlineDel+i {
+			delBg = graphics.RGBA(120, 58, 66, 255)
+		}
+		p.FillEllipse(geometry.Point{X: deadlineDelX, Y: cy}, 8, 8, delBg)
+		text(p, "×", deadlineDelX-8, cy-8, 16, 16, 12,
+			typography.FontWeightRegular, graphics.RGB(210, 216, 230), typography.TextAlignCenter)
+	}
+}
+
 func (w *calendarWidget) paintTodos(p gui.Painter) {
-	panelSection(p, "TODO", 350, "")
+	dls := w.model.panel.deadlines()
+	secY := todoSectionY(dls)
+	cardTop := todoCardTop(dls)
+	panelSection(p, "TODO", secY, "")
 
 	today := time.Now().Format("2006-01-02")
 	items := w.model.panel.todayTodos(today)
-	rows := computeTodoRows(items)
+	rows := computeTodoRows(items, cardTop)
 	h := todoCardHeightFromRows(rows)
-	p.FillRoundRect(geometry.Rect(todoCardX, todoCardY, todoCardW, h), 16, graphics.RGBA(27, 31, 42, 255))
+	p.FillRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, graphics.RGBA(27, 31, 42, 255))
 
 	if len(items) == 0 {
-		text(p, "还没有任务，点击下面添加", todoCardX+16, todoCardY+24, todoCardW-32, h-48, 12,
+		text(p, "还没有任务，点击下面添加", todoCardX+16, cardTop+24, todoCardW-32, h-48, 12,
 			typography.FontWeightRegular, graphics.RGB(110, 120, 142), typography.TextAlignCenter)
 	}
 
@@ -678,10 +851,23 @@ func (w *calendarWidget) paintTodoInput(p gui.Painter) {
 // window is required because the desktop widget is WS_EX_NOACTIVATE and cannot
 // receive IME keyboard messages for Chinese text.
 func (w *calendarWidget) beginTodoInput() {
+	w.openMemoWindow(memoModeTodo)
+}
+
+func (w *calendarWidget) beginDeadlineInput() {
+	w.openMemoWindow(memoModeDeadline)
+}
+
+func (w *calendarWidget) openMemoWindow(mode string) {
 	m := w.model
-	w.todoInputActive = true
-	w.todoInputText = ""
+	if mode == memoModeTodo {
+		w.todoInputActive = true
+		w.todoInputText = ""
+	}
 	m.app.Post(func() {
+		if m.setMemoMode != nil {
+			m.setMemoMode(mode)
+		}
 		if win := m.app.FindWindow("memo-input"); win != nil {
 			hwnd := winapi.HWND(win.PlatformWindow().NativeHandle())
 			forceForeground(hwnd)

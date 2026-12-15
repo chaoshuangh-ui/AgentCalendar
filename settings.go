@@ -11,6 +11,7 @@ type settings struct {
 	X      int     `json:"x"`
 	Y      int     `json:"y"`
 	Zoom   float64 `json:"zoom,omitempty"` // 0 means the default 100%
+	Mini   bool    `json:"mini,omitempty"` // collapsed mini pill bar mode
 }
 
 func settingsPath() string {

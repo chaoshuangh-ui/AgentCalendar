@@ -70,6 +70,7 @@ func main() {
 	model := &appModel{selected: -1, dashRange: 1}
 	s := loadSettings()
 	model.locked = s.Locked
+	model.mini = s.Mini
 	model.winX, model.winY = s.X, s.Y
 	if s.Zoom > 0 {
 		model.zoom = float32(s.Zoom)
