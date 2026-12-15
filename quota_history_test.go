@@ -83,3 +83,16 @@ func TestQuotaColorFromUsage(t *testing.T) {
 		t.Errorf("heavy usage should be red, got R=%d G=%d", hr>>8, hg>>8)
 	}
 }
+
+func TestMergeDayQuotaPreservesUnavailableServices(t *testing.T) {
+	prev := DayQuota{Codex: 0.42, Anti: 0.30, Teamo: 0.15, Usage: (0.42 + 0.30 + 0.15) / 3}
+	d := &AppData{
+		TodayKey: "2026-12-15",
+		Codex:    &CodexUsage{Error: "network error"},
+		Anti:     &AntiQuota{Available: false},
+	}
+	got := mergeDayQuota(prev, d)
+	if math.Abs(got.Codex-0.42) > 1e-9 || math.Abs(got.Anti-0.30) > 1e-9 || math.Abs(got.Teamo-0.15) > 1e-9 {
+		t.Errorf("transient failure wiped previous snapshot: got %+v, want %+v", got, prev)
+	}
+}

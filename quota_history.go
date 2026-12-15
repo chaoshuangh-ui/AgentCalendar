@@ -112,6 +112,27 @@ func dayQuotaFromData(d *AppData) DayQuota {
 	return q
 }
 
+// mergeDayQuota updates prev with live readings from d while preserving
+// previously recorded values for any service that is temporarily unavailable.
+func mergeDayQuota(prev DayQuota, d *AppData) DayQuota {
+	cur := dayQuotaFromData(d)
+	out := prev
+	if c := d.Codex; c != nil && c.Available && c.Error == "" {
+		out.Codex = cur.Codex
+	}
+	if a := d.Anti; a != nil && a.Available && a.Error == "" {
+		out.Anti = cur.Anti
+	}
+	if cur.Teamo > out.Teamo {
+		out.Teamo = cur.Teamo
+	}
+	out.Codex = clamp01(out.Codex)
+	out.Anti = clamp01(out.Anti)
+	out.Teamo = clamp01(out.Teamo)
+	out.Usage = clamp01((out.Codex + out.Anti + out.Teamo) / 3)
+	return out
+}
+
 // recordQuota stores today's snapshot and returns the whole history so the
 // painter can colour past days with the usage recorded at the time.
 func recordQuota(d *AppData) map[string]DayQuota {
@@ -119,7 +140,7 @@ func recordQuota(d *AppData) map[string]DayQuota {
 		return nil
 	}
 	s := loadQuotaHistory()
-	s.Days[d.TodayKey] = dayQuotaFromData(d)
+	s.Days[d.TodayKey] = mergeDayQuota(s.Days[d.TodayKey], d)
 	saveQuotaHistory(s)
 	return s.Days
 }

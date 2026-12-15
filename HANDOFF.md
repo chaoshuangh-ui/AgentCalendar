@@ -28,6 +28,15 @@
 - `4564856`（12-07）Harden refresh against crashes and duplicate launches（HTTP nil 响应保护、goroutine panic recover + `crash.log`、单实例互斥、越界坐标钳制）
 - `e2c196d`（12-14）Fix PNL card spacing under section titles
 - `1e2610a`（12-15）Align dashboard chart dot columns and center hover tooltip
+- `a6587e7`（12-15）Read Windows system proxy on demand instead of caching once
+- `0df2ab1` / `9b03c28`（12-15）项目全面更名与迁移为 `AgentCalendar`（模块、标题、EXE、数据目录、本地路径、GitHub 仓库与快捷方式）
+- `84d11e0`（12-15）Unify TeamoRouter chart dot color to cool indigo-violet palette
+- `a8bbd15`（12-15）Keep panel todo input box and empty todo card inside window bounds
+- `19b8fa4`（12-15）Add daily work goal, sedentary reminder, DDL countdowns, and mini pill bar mode
+- `408c930` / `a696f53`（12-15）Add amber-gold breathing Rhodes Island background watermark and translucent cards
+- `dc8c32e`（12-15）Fit header brand title cleanly left of tabs and align header row
+- `0159757` / `d425c53`（12-15）Keep collapsed mini pill bar always-on-top while expanded mode stays on desktop
+- `f9ae59c`（12-15）Add cartoon AI mascots and auto-detected active agent quota to mini bar
 
 推送命令：`git push origin master`（PowerShell 会把进度写 stderr 显示成红色报错，实际推送成功，用 `git log`/`git status` 确认即可）。
 
@@ -35,12 +44,14 @@
 
 ## 2. 已实现功能（全部完成）
 
-- **Token 用量看板**（原月历页已重构）：三服务（Codex / Antigravity / TeamoRouter）双层额度条与剩余比例着色；7/30 天堆叠点阵柱状图（像素对齐、含实时遥测补全当天 Antigravity token）；悬停居中 tooltip（自动贴边防溢出）；每日额度快照持久化（`quota_history.json`）；顶栏手动刷新按钮。
+- **Token 用量看板（`API` 页）**：三服务（Codex / Antigravity / TeamoRouter）双层额度条（配专属矢量卡通 AI 形象与情绪表情）及剩余比例着色；7/30 天冷色系统一配色的像素对齐堆叠点阵图；悬停居中 tooltip；每日额度快照防归零合并持久化（`quota_history.json`）；顶栏手动刷新按钮。
 - **天气**：IP 自动定位（ipapi.co，fallback ipinfo.io）+ Open-Meteo；只显示时间/气候/湿度/温度；温度 1 位小数；时间显示实时时钟（每分钟跳），不受 30 分钟刷新间隔影响。
-- **工作时间**：10 分钟鼠标/键盘无输入视为暂停，关机也暂停；每天结束保留前一天时长；一周趋势折线图 + 折线点时长小弹窗；按两小时一段，只显示 `sec>0` 的桶，旧无明细日期仍只显示总时长。
-- **备忘录**：添加、打勾、删除；未完成任务顺延到第二天；输入用独立临时窗口保证中文输入法可用；长文本自动换行，行高随换行数增长，卡片与滚动区同步扩展。
-- **窗口与稳定性**：无边框、透明、四角圆弧透明；header 拖动；锁定位置并持久化；桌面底层、不抢焦点、不置顶、无任务栏图标；开机自启与多尺寸 `app.ico` 图标；单实例互斥、Windows 系统代理兼容、HTTP nil 防护与 panic 捕获写入 `crash.log`。
-- **缩放**：顶栏 `− / +` 或 `Ctrl+滚轮`，**整个窗口（含圆角外框）等比缩放**，点击百分比复位 100%；范围 70%–150%；持久化。
+- **工作时间 + 目标与久坐提醒**：10 分钟无输入/关机暂停；每日工时目标进度条（默认 7h，点击标题右侧在 `4h–10h` 间循环切换）与连续达标天数；连续活跃满 90 分钟时胶囊温柔变为暖色 `久坐 XXm`（点击重置，离开 3 分钟自动清零）；一周趋势折线图与两小时桶详情弹窗。
+- **DDL / 里程碑倒计时**：位于 `PNL` 页 `WORK TIME` 与 `TODO` 之间，支持通过独立中文输入窗添加（`标题 2026-12-30` / `12-30` / `1月28日`），自动按最近日期排序并按紧急度着色，动态撑开且与下方 `TODO` 无缝联动。
+- **备忘录**：添加、打勾、删除；未完成任务顺延到第二天；独立中文输入窗；长文本自动换行，卡片与滚动区同步扩展；底部输入框严格收在卡片底边内。
+- **一键折叠“迷你胶囊条”模式**：顶栏折叠圆钮一键收缩为 `400×52` **置顶悬浮胶囊条**（`HWND_TOPMOST`、不抢焦点、无任务栏图标），展示状态点光晕 + 实时时钟 + 今日工时与迷你进度条 + 最近 DDL + **自动识别当前活跃 Agent 的卡通头像与具体剩余额度**（点击头像可手动轮换三服务）；展开后自动落回 `WorkerW` 桌面底层。
+- **琥珀金罗德岛呼吸背景**：内嵌 `assets/rhodes_bg.png` 并预烘焙 12 档琥珀金水印帧，4.8 秒余弦呼吸驱动中心光晕、水印透明度与外框微光，搭配半透明深色磨砂内卡。
+- **窗口、代理与稳定性**：无边框、四角透明、锁定/缩放（70%–150%）持久化；单实例互斥、Windows 系统代理按需实时读取（开机早于代理启动也能自动恢复）、HTTP nil 防护与 panic 捕获写入 `crash.log`。
 
 ---
 
@@ -115,17 +126,19 @@ go build -ldflags="-H=windowsgui" -o AgentCalendar.exe .
 
 | 文件 | 说明 |
 |---|---|
-| `calendar.go` | 缩放核心、`Paint()`、命中检测、顶栏（含手动刷新与缩放按钮）、页面切换、`text()` / `textWrapped()` 文本绘制 |
-| `dashboard.go` / `dashboard_quota.go` | Token 用量看板、7/30 天堆叠点阵图（像素对齐与居中 tooltip）、三服务双层额度条 |
-| `service_usage.go` / `quota_history.go` | 三服务 token 用量汇总（含实时遥测快照）、每日额度快照持久化 |
-| `panel.go` | 面板绘制 / 滚动 / 折线 tooltip / 两小时桶 / 滚轮缩放 / 备忘换行布局 |
-| `panel_data.go` | 工作 tracker、天气（异步 worker / 失败快速重试）、额度状态 |
-| `main.go` | 启动、单实例互斥、桌面挂载、刷新/退出生命周期、panic 恢复与 `crash.log` |
-| `settings.go` | `settings.Zoom` 与原子保存 |
-| `data.go` / `codex.go` / `antigravity.go` | 三服务额度 API（已加固 nil 防护与 Windows 系统代理支持） |
-| `desktop.go` | `screenToParent` / `parentOf` / `WS_CHILD` / WorkerW / 空闲检测 |
-| `memo.go` | 临时中文输入窗口 |
-| `*_test.go` | 离线单元测试（`data_test` / `dashboard_test` / `quota_color_test` / `quota_history_test` / `refresh_test` / `service_usage_test`） |
+| `calendar.go` | 缩放核心、`Paint()`、命中检测、顶栏（含折叠/刷新/缩放/锁）、迷你胶囊条绘制、页面切换、`text()` / `textWrapped()` |
+| `background.go` / `assets/rhodes_bg.png` | 内嵌罗德岛透明水印、12 档琥珀金预烘焙呼吸帧、中心光晕与外框呼吸色 |
+| `mascots.go` | 三服务矢量卡通 AI 形象（带额度情绪表情）、本地文件活跃 Agent 自动检测、具体剩余额度摘要 |
+| `dashboard.go` / `dashboard_quota.go` | Token 用量看板、7/30 天冷色系统一点阵图、三服务双层额度条（含卡通头像） |
+| `service_usage.go` / `quota_history.go` | 三服务 token 用量汇总（含实时遥测快照）、每日额度快照合并持久化（防失败归零） |
+| `panel.go` | 面板绘制 / 滚动 / 工时目标进度条与久坐胶囊 / 动态 DDL 卡片 / 折线 tooltip / 备忘换行布局 |
+| `panel_data.go` | 工作 tracker（含 90 分钟久坐计时与 3 分钟自动清零）、工时目标/DDL 持久化、异步天气 worker |
+| `main.go` | 启动、单实例互斥、桌面/置顶切层、呼吸重绘循环、刷新/退出生命周期、panic 恢复与 `crash.log` |
+| `settings.go` | `settings.Zoom` / `settings.Mini` 与原子保存 |
+| `data.go` / `codex.go` / `antigravity.go` | 三服务额度 API（已加固 nil 防护与按需实时读取 Windows 系统代理） |
+| `desktop.go` | `applyWindowLayer`（`WorkerW` 桌面层 ↔ `HWND_TOPMOST` 胶囊置顶层）、坐标转换、空闲检测 |
+| `memo.go` | 独立中文输入窗口（双模式：添加 TODO / 添加 DDL） |
+| `*_test.go` | 离线单元测试（`background` / `data` / `dashboard` / `mascots` / `panel` / `quota_color` / `quota_history` / `refresh` / `service_usage`） |
 | `app.ico` / `README.md` / `LICENSE` / `.gitignore` | 应用图标与仓库文档（中文 README，MIT，排除 exe 与临时文件） |
 | `HANDOFF.md` | 本记录 |
 
