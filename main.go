@@ -256,6 +256,42 @@ func main() {
 			model.tracker.run(model.trackerStop)
 		}()
 
+		// Gentle breathing-light animation ticker (~8 FPS, coalesced so posts
+		// never back up if the GUI thread is busy).
+		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					writeCrash("breath-goroutine", r)
+				}
+			}()
+			t := time.NewTicker(breathTickInterval)
+			defer t.Stop()
+			var pendingMu sync.Mutex
+			pending := false
+			for {
+				select {
+				case <-refreshStop:
+					return
+				case <-t.C:
+					pendingMu.Lock()
+					if pending {
+						pendingMu.Unlock()
+						continue
+					}
+					pending = true
+					pendingMu.Unlock()
+					app.Post(func() {
+						pendingMu.Lock()
+						pending = false
+						pendingMu.Unlock()
+						if model.widget != nil {
+							model.widget.RequestPaint()
+						}
+					})
+				}
+			}
+		}()
+
 		// The memo input window is a normal, activatable window so the OS
 		// delivers IME keystrokes for Chinese text. Hide it on first paint.
 		var memoHidden sync.Once

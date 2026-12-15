@@ -546,6 +546,7 @@ type calendarWidget struct {
 
 	dashBars []geometry.Rectangle // dashboard column hit areas in design space
 	dashTip  int                  // pinned dashboard tooltip, -1 = none
+	bgLogo   bgLogoRenderer       // embedded Rhodes Island watermark + breathing frames
 }
 
 func (w *calendarWidget) Measure(c layout.Constraint) layout.Measurement {
@@ -739,8 +740,9 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 
 	p.SetTransform(geometry.Scale(w.scaleK, w.scaleK))
 
+	phase := breathPhase(time.Now())
 	if m.mini {
-		w.paintMiniBar(p)
+		w.paintMiniBar(p, phase)
 		return
 	}
 
@@ -749,7 +751,8 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 	// four corners are arc-shaped and transparent, the edges stay opaque.
 	card := geometry.Rect(cardX, cardY, cardW, cardH)
 	p.FillRoundRect(card, 22, graphics.RGBA(19, 22, 30, 255))
-	p.DrawRoundRect(card, 22, 1, graphics.RGBA(54, 60, 78, 255))
+	w.bgLogo.paint(p, phase)
+	p.DrawRoundRect(card, 22, 1.2, breathBorderColor(phase))
 
 	if m.page == 1 {
 		if m.tracker != nil {
@@ -785,11 +788,11 @@ func (w *calendarWidget) paintMiniButton(p gui.Painter) {
 // paintMiniBar renders the collapsed 400x52 pill bar: live clock, today's work
 // duration + mini goal bar, nearest DDL badge, 3-service quota dots, lock, and
 // expand button.
-func (w *calendarWidget) paintMiniBar(p gui.Painter) {
+func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	m := w.model
 	pill := geometry.Rect(0, 0, winW, miniH)
 	p.FillRoundRect(pill, 22, graphics.RGBA(19, 22, 30, 255))
-	p.DrawRoundRect(pill, 22, 1, graphics.RGBA(54, 60, 78, 255))
+	p.DrawRoundRect(pill, 22, 1.2, breathBorderColor(phase))
 
 	var sec int64
 	var idle bool
@@ -812,6 +815,10 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter) {
 	} else if sec >= goalSec {
 		dotCol = graphics.RGB(82, 206, 152)
 	}
+	// Subtle breathing aura behind the status dot in mini mode.
+	auraR := float32(6 + 3*phase)
+	auraA := byte(math.Round(24 + 54*phase))
+	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, auraR, auraR, graphics.RGBA(126, 170, 255, auraA))
 	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, 4, 4, dotCol)
 
 	// Live clock.
