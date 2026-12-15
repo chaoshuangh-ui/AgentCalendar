@@ -210,11 +210,16 @@ func applyWindowLayer(hwnd winapi.HWND, topmost bool, screenX, screenY, w, h int
 		return
 	}
 
-	parent := findDesktopWindow()
+	// Clear topmost/toolwindow while still top-level, before reparenting.
+	if parentOf(hwnd) == 0 {
+		_ = winapi.SetWindowPos(hwnd, hwndNoTopMost, 0, 0, 0, 0,
+			winapi.SWP_NOMOVE|winapi.SWP_NOSIZE|winapi.SWP_NOACTIVATE)
+	}
 	if ex, err := winapi.GetWindowLong(hwnd, winapi.GWL_EXSTYLE); err == nil {
-		next := uint32(ex) | uint32(winapi.WS_EX_NOACTIVATE)
+		next := (uint32(ex) &^ wsExToolWindow) | uint32(winapi.WS_EX_NOACTIVATE)
 		_, _ = winapi.SetWindowLong(hwnd, winapi.GWL_EXSTYLE, winapi.LONG(next))
 	}
+	parent := findDesktopWindow()
 	if parent != 0 && parentOf(hwnd) != parent {
 		if style, err := winapi.GetWindowLong(hwnd, winapi.GWL_STYLE); err == nil {
 			next := (uint32(style) &^ wsPopupFlag) | uint32(winapi.WS_CHILD)
@@ -223,6 +228,8 @@ func applyWindowLayer(hwnd winapi.HWND, topmost bool, screenX, screenY, w, h int
 		_, _ = winapi.SetParent(hwnd, parent)
 	}
 	px, py := screenToParent(hwnd, screenX, screenY)
-	_ = winapi.SetWindowPos(hwnd, hwndNoTopMost, px, py, w, h,
+	// For a WS_CHILD window, hWndInsertAfter must be HWND_TOP (0), not
+	// HWND_NOTOPMOST (-2), otherwise SetWindowPos fails and skips the resize.
+	_ = winapi.SetWindowPos(hwnd, winapi.HWND(0), px, py, w, h,
 		winapi.SWP_NOACTIVATE|swpFrameChanged|swpShowWindow)
 }
