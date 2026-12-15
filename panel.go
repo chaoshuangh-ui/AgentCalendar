@@ -36,7 +36,7 @@ const (
 	// The scrollable content region sits between the fixed header and the
 	// fixed "add task" input at the bottom.
 	panelContentTop    float32 = 100
-	panelContentBottom float32 = 498
+	panelContentBottom float32 = 468
 	panelViewH         float32 = panelContentBottom - panelContentTop
 	panelScrollStep    float32 = 40
 
@@ -48,7 +48,7 @@ const (
 
 	todoCardX, todoCardY float32 = 28, 368
 	todoCardW            float32 = 344
-	todoMinCardH         float32 = 142
+	todoMinCardH         float32 = 100
 
 	todoRowH     float32 = 20
 	todoRowTop   float32 = 372
@@ -64,8 +64,8 @@ const (
 	scrollThumbW    float32 = 8
 	scrollThumbMinH float32 = 28
 
-	todoInputX, todoInputY float32 = 28, 502
-	todoInputW, todoInputH float32 = 344, 16
+	todoInputX, todoInputY float32 = 28, 478
+	todoInputW, todoInputH float32 = 344, 24
 )
 
 // todoTextLineCount measures how many wrapped lines a memo needs in the todo
@@ -661,8 +661,8 @@ func (w *calendarWidget) paintTodoInput(p gui.Painter) {
 	if w.hover == hitTodoInput {
 		inputBg = graphics.RGBA(44, 50, 66, 255)
 	}
-	p.FillRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH+4), 8, inputBg)
-	p.DrawRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH+4), 8, 1, inputEdge)
+	p.FillRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH), 8, inputBg)
+	p.DrawRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH), 8, 1, inputEdge)
 	hint := "+  点击输入新任务"
 	if w.todoInputActive {
 		hint = w.todoInputText
@@ -670,7 +670,7 @@ func (w *calendarWidget) paintTodoInput(p gui.Painter) {
 			hint = "输入中..."
 		}
 	}
-	text(p, hint, todoInputX+12, todoInputY, todoInputW-24, todoInputH+4, 11,
+	text(p, hint, todoInputX+12, todoInputY, todoInputW-24, todoInputH, 11,
 		typography.FontWeightRegular, colorRGB(w.todoInputActive, 236, 240, 248, 120, 130, 150), typography.TextAlignBegin)
 }
 

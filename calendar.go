@@ -286,7 +286,7 @@ func (m *appModel) hitTest(widgetPos geometry.Point, popupOpen bool) int {
 		return hitZoomReset
 	}
 	if m.page == 1 {
-		if pointInRect(dp, todoInputX, todoInputY, todoInputW, todoInputH+4) {
+		if pointInRect(dp, todoInputX, todoInputY, todoInputW, todoInputH) {
 			return hitTodoInput
 		}
 		return w.panelHitTest(dp)
