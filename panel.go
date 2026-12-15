@@ -440,7 +440,7 @@ func panelSection(p gui.Painter, label string, y float32, right string) {
 
 func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
 	panelSection(p, "WEATHER", 100, wt.City)
-	p.FillRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, graphics.RGBA(24, 28, 39, 186))
+	p.FillRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, graphics.RGBA(24, 28, 39, 168))
 
 	if !wt.Available {
 		text(p, "天气获取中...", weatherCardX+16, weatherCardY, weatherCardW-32, weatherCardH, 13,
@@ -483,7 +483,7 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 	}
 	panelSection(p, "WORK TIME", 188, goalLabel)
 
-	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(24, 28, 39, 186))
+	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(24, 28, 39, 168))
 
 	text(p, "今日工作", workCardX+16, workCardY+6, 120, 16, 9,
 		typography.FontWeightRegular, graphics.RGB(120, 130, 150), typography.TextAlignBegin)
@@ -717,7 +717,7 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 
 	items := w.model.panel.deadlines()
 	h := deadlineCardHeight(items)
-	p.FillRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, graphics.RGBA(24, 28, 39, 186))
+	p.FillRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, graphics.RGBA(24, 28, 39, 168))
 
 	if len(items) == 0 {
 		text(p, "暂无倒计时 · 点击右上角 + 添加", deadlineCardX+14, deadlineCardY, deadlineCardW-28, h, 10.5,
@@ -784,7 +784,7 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 	items := w.model.panel.todayTodos(today)
 	rows := computeTodoRows(items, cardTop)
 	h := todoCardHeightFromRows(rows)
-	p.FillRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, graphics.RGBA(24, 28, 39, 186))
+	p.FillRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, graphics.RGBA(24, 28, 39, 168))
 
 	if len(items) == 0 {
 		text(p, "还没有任务，点击下面添加", todoCardX+16, cardTop+24, todoCardW-32, h-48, 12,

@@ -815,10 +815,10 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	} else if sec >= goalSec {
 		dotCol = graphics.RGB(82, 206, 152)
 	}
-	// Subtle breathing aura behind the status dot in mini mode.
-	auraR := float32(6 + 3*phase)
-	auraA := byte(math.Round(24 + 54*phase))
-	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, auraR, auraR, graphics.RGBA(126, 170, 255, auraA))
+	// Subtle amber-gold breathing aura behind the status dot in mini mode.
+	auraR := float32(6 + 3.5*phase)
+	auraA := byte(math.Round(34 + 68*phase))
+	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, auraR, auraR, graphics.RGBA(255, 194, 82, auraA))
 	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, 4, 4, dotCol)
 
 	// Live clock.
