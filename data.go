@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"golang.org/x/sys/windows/registry"
@@ -32,58 +31,51 @@ var (
 	apiHTTP15 = newAPIClient(15 * time.Second)
 )
 
-var (
-	winProxyOnce sync.Once
-	winProxyURL  *url.URL
-)
-
-// windowsSystemProxy reads the current user's WinINET proxy setting. It is used
-// as a fallback when no HTTP(S)_PROXY env var is set, so the widget works on
-// machines that configure proxy only at the system level (common on Windows).
+// windowsSystemProxy reads the current user's WinINET proxy setting on demand.
+// It is used as a fallback when no HTTP(S)_PROXY env var is set, so the widget
+// works even when launched at login before the proxy client enables it or when
+// system proxy settings change at runtime.
 func windowsSystemProxy() *url.URL {
-	winProxyOnce.Do(func() {
-		k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Internet Settings`, registry.QUERY_VALUE)
-		if err != nil {
-			return
-		}
-		defer k.Close()
-		enabled, _, err := k.GetIntegerValue("ProxyEnable")
-		if err != nil || enabled == 0 {
-			return
-		}
-		server, _, err := k.GetStringValue("ProxyServer")
-		if err != nil {
-			return
-		}
-		server = strings.TrimSpace(server)
-		if server == "" {
-			return
-		}
-		// ProxyServer can be "host:port" or "http=host:port;https=host:port".
-		if strings.Contains(server, "=") {
-			for _, part := range strings.Split(server, ";") {
-				part = strings.TrimSpace(part)
-				for _, scheme := range []string{"https=", "http="} {
-					if strings.HasPrefix(strings.ToLower(part), scheme) {
-						server = part[len(scheme):]
-						break
-					}
-				}
-				if server != "" && !strings.Contains(server, "=") {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Internet Settings`, registry.QUERY_VALUE)
+	if err != nil {
+		return nil
+	}
+	defer k.Close()
+	enabled, _, err := k.GetIntegerValue("ProxyEnable")
+	if err != nil || enabled == 0 {
+		return nil
+	}
+	server, _, err := k.GetStringValue("ProxyServer")
+	if err != nil {
+		return nil
+	}
+	server = strings.TrimSpace(server)
+	if server == "" {
+		return nil
+	}
+	// ProxyServer can be "host:port" or "http=host:port;https=host:port".
+	if strings.Contains(server, "=") {
+		for _, part := range strings.Split(server, ";") {
+			part = strings.TrimSpace(part)
+			for _, scheme := range []string{"https=", "http="} {
+				if strings.HasPrefix(strings.ToLower(part), scheme) {
+					server = part[len(scheme):]
 					break
 				}
 			}
+			if server != "" && !strings.Contains(server, "=") {
+				break
+			}
 		}
-		if !strings.Contains(server, "://") {
-			server = "http://" + server
-		}
-		u, err := url.Parse(server)
-		if err != nil || u.Host == "" {
-			return
-		}
-		winProxyURL = u
-	})
-	return winProxyURL
+	}
+	if !strings.Contains(server, "://") {
+		server = "http://" + server
+	}
+	u, err := url.Parse(server)
+	if err != nil || u.Host == "" {
+		return nil
+	}
+	return u
 }
 
 func proxyFromEnvOrWindows(req *http.Request) (*url.URL, error) {
