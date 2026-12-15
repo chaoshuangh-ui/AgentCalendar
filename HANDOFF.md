@@ -9,8 +9,8 @@
 
 - **名称**：AgentCalendar（桌面常驻小组件，原名 TeamoRouter Calendar）
 - **技术栈**：Go + GOUI `v0.8.0`，单 EXE，SQLite 读取用 `modernc.org/sqlite`
-- **本地路径**：`E:\A.科研生活\04 opencode-home\teamorouter-calendar`
-- **GitHub**：https://github.com/chaoshuangh-ui/teamorouter-calendar （公开，分支 `master`）
+- **本地路径**：`E:\A.科研生活\04 opencode-home\AgentCalendar`
+- **GitHub**：https://github.com/chaoshuangh-ui/AgentCalendar （公开，分支 `master`）
 - **git 身份**：`chaoshuangh-ui` / `chaoshuangh-ui@users.noreply.github.com`
 - **gh CLI**：不在 PATH，但实际安装在 `C:\Program Files\GitHub CLI\gh.exe`，已登录 `chaoshuangh-ui`（keyring，token scopes: repo/workflow/gist/read:org）
 
@@ -57,10 +57,10 @@
 
 ### 配置 / 数据位置
 - API Key 只从 `C:\Users\32517\.config\opencode\.secrets\teamorouter-key` 读取，不写配置、不明文打印。
-- 面板数据：`%APPDATA%\TeamoRouterCalendar\panel.json`
-- 窗口设置：`%APPDATA%\TeamoRouterCalendar\settings.json`
-- 每日额度快照：`%APPDATA%\TeamoRouterCalendar\quota_history.json`
-- 崩溃日志：`E:\A.科研生活\04 opencode-home\teamorouter-calendar\crash.log`（与 EXE 同目录）
+- 面板数据：`%APPDATA%\AgentCalendar\panel.json`
+- 窗口设置：`%APPDATA%\AgentCalendar\settings.json`
+- 每日额度快照：`%APPDATA%\AgentCalendar\quota_history.json`
+- 崩溃日志：`E:\A.科研生活\04 opencode-home\AgentCalendar\crash.log`（与 EXE 同目录）
 - 当前 settings（100%）：`{"locked":true,"x":2018,"y":0,"zoom":1}`
 - **写 settings.json 必须用无 BOM 的 UTF-8**，否则 Go 解析失败并重置位置：
   ```powershell
@@ -79,14 +79,14 @@
 $env:PATH="C:\Users\32517\Go\bin;$env:PATH"
 $env:GOPROXY="https://goproxy.cn"
 $env:GOSUMDB="off"
-Set-Location "E:\A.科研生活\04 opencode-home\teamorouter-calendar"
+Set-Location "E:\A.科研生活\04 opencode-home\AgentCalendar"
 go build -ldflags="-H=windowsgui" -o AgentCalendar.exe .
 ```
 
 - `-H=windowsgui` → GUI 子系统，无控制台。校验：PE `Magic=523 Subsystem=2`。
 - 测试：`go test ./...`、`go vet ./...`、`gofmt -w .`
 - EXE 启动慢，约 45–55 秒；无任务栏图标，关闭用任务管理器结束 `AgentCalendar` 进程。
-- 开机自启：启动文件夹 `TeamoRouter Calendar.lnk`；桌面也有同名快捷方式。
+- 开机自启：启动文件夹 `AgentCalendar.lnk`。
 
 ---
 
@@ -134,6 +134,6 @@ go build -ldflags="-H=windowsgui" -o AgentCalendar.exe .
 ## 7. 后续如何「接上」
 
 1. 新会话里先读本文件（或直接说「读 HANDOFF.md」）。
-2. 代码在 `E:\A.科研生活\04 opencode-home\teamorouter-calendar`，非 git 子模块，独立仓库。
+2. 代码在 `E:\A.科研生活\04 opencode-home\AgentCalendar`，非 git 子模块，独立仓库。
 3. 任何改动后：`gofmt -w .` → `go test ./...` → `go vet ./...` → 重建 EXE → 按第 5 节脚本回归 → `git add/commit/push`。
 4. 若改窗口位置/缩放，注意同时更新 `settings.json`（无 BOM）并重启应用验证。

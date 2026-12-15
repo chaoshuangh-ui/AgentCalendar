@@ -18,7 +18,7 @@ func settingsPath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "TeamoRouterCalendar", "settings.json")
+	return filepath.Join(dir, "AgentCalendar", "settings.json")
 }
 
 func loadSettings() settings {

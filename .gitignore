@@ -11,7 +11,7 @@
 Thumbs.db
 Desktop.ini
 
-# Runtime data (actually stored under %APPDATA%\TeamoRouterCalendar)
+# Runtime data (actually stored under %APPDATA%\AgentCalendar)
 panel.json
 settings.json
 *.corrupt

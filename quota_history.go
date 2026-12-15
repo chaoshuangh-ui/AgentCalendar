@@ -26,7 +26,7 @@ func quotaHistoryPath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "TeamoRouterCalendar", "quota_history.json")
+	return filepath.Join(dir, "AgentCalendar", "quota_history.json")
 }
 
 func loadQuotaHistory() quotaStore {

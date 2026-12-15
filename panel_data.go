@@ -79,7 +79,7 @@ func panelPath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "TeamoRouterCalendar", "panel.json")
+	return filepath.Join(dir, "AgentCalendar", "panel.json")
 }
 
 func loadPanelData() panelData {

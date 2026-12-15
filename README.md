@@ -37,8 +37,9 @@ go vet ./...
   ```
   C:\Users\32517\.config\opencode\.secrets\teamorouter-key
   ```
-- **面板数据**：`%APPDATA%\TeamoRouterCalendar\panel.json`
-- **窗口设置**：`%APPDATA%\TeamoRouterCalendar\settings.json`
+- **面板数据**：`%APPDATA%\AgentCalendar\panel.json`
+- **窗口设置**：`%APPDATA%\AgentCalendar\settings.json`
+- **额度快照**：`%APPDATA%\AgentCalendar\quota_history.json`
 
 ## 使用
 
