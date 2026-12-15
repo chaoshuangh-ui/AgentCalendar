@@ -51,6 +51,8 @@ const (
 	zoomLabelH                   float32 = 12
 
 	// Mini pill bar button positions (in 400x52 design space).
+	miniAgentX, miniAgentY   float32 = 240, 10
+	miniAgentW, miniAgentH   float32 = 84, 32
 	miniLockX, miniLockY     float32 = 338, 26
 	miniExpandX, miniExpandY float32 = 364, 26
 
@@ -81,17 +83,19 @@ const (
 	hitZoomReset = 7
 	hitRefresh   = 8
 	hitMini      = 9
+	hitMiniAgent = 10
 	hitDayMin    = 100
 )
 
 // appModel is the shared, mutable state. GUI callbacks are the only writers.
 type appModel struct {
 	data        *AppData
-	monthIdx    int  // 0 = current month, larger = older
-	selected    int  // -1 = no popup, otherwise day index in current month
-	locked      bool // when true, the window cannot be dragged
-	mini        bool // when true, collapsed into 400x52 mini pill bar
-	winX        int  // saved window position (screen coordinates), -1 = default
+	monthIdx    int    // 0 = current month, larger = older
+	selected    int    // -1 = no popup, otherwise day index in current month
+	locked      bool   // when true, the window cannot be dragged
+	mini        bool   // when true, collapsed into 400x52 mini pill bar
+	miniAgent   string // "" = auto-detect active agent; otherwise Codex/Antigravity/TeamoRouter
+	winX        int    // saved window position (screen coordinates), -1 = default
 	winY        int
 	widget      *calendarWidget
 	hwnd        winapi.HWND
@@ -308,6 +312,9 @@ func (m *appModel) hitTest(widgetPos geometry.Point, popupOpen bool) int {
 		if pointInCircle(dp, miniLockX, miniLockY, 11) {
 			return hitLock
 		}
+		if pointInRect(dp, miniAgentX, miniAgentY, miniAgentW, miniAgentH) {
+			return hitMiniAgent
+		}
 		return hitNone
 	}
 
@@ -485,6 +492,15 @@ func (v *calendarView) Mount(ui.BuildContext) gui.Widget {
 			m.selected = -1
 		case a == hitMini:
 			w.toggleMini()
+		case a == hitMiniAgent:
+			next := agentCycleOrder[0]
+			for i, name := range agentCycleOrder {
+				if name == m.miniAgent {
+					next = agentCycleOrder[(i+1)%len(agentCycleOrder)]
+					break
+				}
+			}
+			m.miniAgent = next
 		case a == hitLock:
 			m.locked = !m.locked
 			m.saveSettings()
@@ -845,23 +861,23 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, 4, 4, dotCol)
 
 	// Live clock.
-	text(p, time.Now().Format("15:04"), 34, 11, 58, 30, 17,
+	text(p, time.Now().Format("15:04"), 32, 11, 54, 30, 16.5,
 		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
 
 	// Today's work time + compact goal progress bar.
-	text(p, formatDuration(sec), 98, 10, 74, 20, 12,
+	text(p, formatDuration(sec), 88, 10, 68, 20, 11.5,
 		typography.FontWeightSemibold, graphics.RGB(214, 220, 236), typography.TextAlignBegin)
-	p.FillRoundRect(geometry.Rect(98, 34, 70, 3.5), 2, graphics.RGBA(44, 50, 66, 255))
+	p.FillRoundRect(geometry.Rect(88, 34, 62, 3.5), 2, graphics.RGBA(44, 50, 66, 255))
 	if goalSec > 0 && sec > 0 {
 		frac := float32(sec) / float32(goalSec)
 		if frac > 1 {
 			frac = 1
 		}
-		fw := 70 * frac
+		fw := 62 * frac
 		if fw < 3.5 {
 			fw = 3.5
 		}
-		p.FillRoundRect(geometry.Rect(98, 34, fw, 3.5), 2, dotCol)
+		p.FillRoundRect(geometry.Rect(88, 34, fw, 3.5), 2, dotCol)
 	}
 
 	// Nearest upcoming deadline badge (if any).
@@ -898,22 +914,50 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 					tag = itoa(days) + "d"
 				}
 			}
-			p.FillRoundRect(geometry.Rect(178, 14, 92, 24), 10, bg)
-			text(p, pick.Title+" · "+tag, 184, 14, 80, 24, 9.5,
+			p.FillRoundRect(geometry.Rect(158, 14, 76, 24), 10, bg)
+			text(p, pick.Title+"·"+tag, 162, 14, 68, 24, 9,
 				typography.FontWeightSemibold, fg, typography.TextAlignCenter)
 		}
 	}
 
-	// Three-service remaining quota dots (Codex, Anti, Teamo).
-	var q DayQuota
-	if m.data != nil {
-		q = dayQuotaFromData(m.data)
+	// Active AI cartoon mascot + concrete remaining quota pill (click to cycle).
+	activeAgent := m.miniAgent
+	autoMode := activeAgent == ""
+	if autoMode {
+		activeAgent = detectActiveAgent(time.Now())
 	}
-	dotFracs := [3]float64{1 - q.Codex, 1 - q.Anti, 1 - q.Teamo}
-	for i, f := range dotFracs {
-		cx := float32(284 + i*14)
-		r, g, b, _ := quotaColor(f).RGBA()
-		p.FillEllipse(geometry.Point{X: cx, Y: miniH / 2}, 4, 4, graphics.RGB(byte(r>>8), byte(g>>8), byte(b>>8)))
+	qs := summarizeAgentQuota(activeAgent, m.data)
+	mood := mascotMoodForRemaining(qs.Remaining)
+	pillBg := graphics.RGBA(28, 33, 46, 235)
+	if w.hover == hitMiniAgent {
+		pillBg = graphics.RGBA(40, 47, 66, 245)
+	}
+	p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 11, pillBg)
+	p.DrawRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 11, 1, agentAccentColor(activeAgent))
+
+	paintAgentMascot(p, activeAgent, miniAgentX+16, miniAgentY+16, 22, mood)
+
+	valCol := quotaColor(qs.Remaining)
+	if !qs.Available {
+		valCol = graphics.RGB(140, 150, 172)
+	}
+	text(p, qs.ValueText, miniAgentX+32, miniAgentY+3, 46, 17, 11.5,
+		typography.FontWeightBold, valCol, typography.TextAlignEnd)
+
+	// Mini remaining quota bar right under the concrete number.
+	barX, barY, barW, barH := miniAgentX+33, miniAgentY+23, float32(44), float32(3.5)
+	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2, graphics.RGBA(48, 55, 72, 255))
+	if qs.Available && qs.Remaining > 0 {
+		fw := barW * float32(qs.Remaining)
+		if fw < 3.5 {
+			fw = 3.5
+		}
+		r, g, b, _ := quotaColor(qs.Remaining).RGBA()
+		p.FillRoundRect(geometry.Rect(barX, barY, fw, barH), 2, graphics.RGB(byte(r>>8), byte(g>>8), byte(b>>8)))
+	}
+	// Tiny amber dot at top-right of the pill marks automatic active-agent tracking.
+	if autoMode {
+		p.FillEllipse(geometry.Point{X: miniAgentX + miniAgentW - 5, Y: miniAgentY + 5}, 2, 2, graphics.RGB(255, 198, 92))
 	}
 
 	// Mini lock button.

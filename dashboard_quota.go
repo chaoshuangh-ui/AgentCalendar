@@ -59,8 +59,9 @@ func (w *calendarWidget) paintDashQuota(p gui.Painter) {
 	w.paintDashAntiQuota(p, dashQuotaX+10, 324)
 }
 
-func dashQuotaHeader(p gui.Painter, textStr string, x, y, width float32) {
-	text(p, textStr, x, y, width, 16, dashFontHead,
+func dashQuotaHeader(p gui.Painter, agent, textStr string, x, y, width float32, rem float64) {
+	paintAgentMascot(p, agent, x+8, y+8, 15, mascotMoodForRemaining(rem))
+	text(p, textStr, x+20, y, width-20, 16, dashFontHead,
 		typography.FontWeightSemibold, graphics.RGB(214, 222, 238), typography.TextAlignBegin)
 }
 
@@ -70,7 +71,8 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 	if c != nil && c.Plan != "" {
 		heading += "  " + strings.ToUpper(c.Plan)
 	}
-	dashQuotaHeader(p, heading, x, dashQuotaHead0, width)
+	qs := summarizeAgentQuota(agentCodex, w.model.data)
+	dashQuotaHeader(p, agentCodex, heading, x, dashQuotaHead0, width, qs.Remaining)
 
 	if c == nil || !c.Available || c.Error != "" {
 		msg := "unavailable"
@@ -113,7 +115,8 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 }
 
 func (w *calendarWidget) paintDashTeamoQuota(p gui.Painter, x, width float32) {
-	dashQuotaHeader(p, "TEAMOROUTER", x, dashQuotaHead0, width)
+	qs := summarizeAgentQuota(agentTeamo, w.model.data)
+	dashQuotaHeader(p, agentTeamo, "TEAMOROUTER", x, dashQuotaHead0, width, qs.Remaining)
 	bal := w.model.data.Balance
 	// The amount keeps its emphasised size, but its 22px box ends before the
 	// caption box starts, so the two baselines no longer collide.
@@ -130,7 +133,8 @@ func (w *calendarWidget) paintDashTeamoQuota(p gui.Painter, x, width float32) {
 }
 
 func (w *calendarWidget) paintDashAntiQuota(p gui.Painter, x, width float32) {
-	dashQuotaHeader(p, "ANTIGRAVITY", x, dashQuotaHead1, width)
+	qs := summarizeAgentQuota(agentAnti, w.model.data)
+	dashQuotaHeader(p, agentAnti, "ANTIGRAVITY", x, dashQuotaHead1, width, qs.Remaining)
 	a := w.model.data.Anti
 	if a == nil || !a.Available || a.Error != "" {
 		msg := "not running"
