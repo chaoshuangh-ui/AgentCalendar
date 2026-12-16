@@ -267,10 +267,10 @@ func (w *calendarWidget) paintDashHeader(p gui.Painter) {
 	text(p, "TOKEN ANALYTICS", contentX, 44, 280, 32, 21,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 	if m.refreshing {
-		text(p, "刷新中...", 250, 48, 122, 18, 8,
+		text(p, "刷新中...", 250, 52, 122, 20, 8.5,
 			typography.FontWeightMedium, graphics.RGB(37, 112, 232), typography.TextAlignEnd)
 	} else if !m.lastRefresh.IsZero() {
-		text(p, "更新 "+m.lastRefresh.Format("15:04:05"), 250, 48, 122, 18, 8,
+		text(p, "更新 "+m.lastRefresh.Format("15:04:05"), 250, 52, 122, 20, 8.5,
 			typography.FontWeightRegular, graphics.RGB(116, 134, 164), typography.TextAlignEnd)
 	}
 	w.paintMiniButton(p)
@@ -314,10 +314,10 @@ func (w *calendarWidget) paintDashLegend(p gui.Painter, d dashData) {
 		if i >= 3 {
 			break
 		}
-		x := 210 + float32(i%2)*90
+		x := 204 + float32(i%2)*88
 		y := dashTitleY + float32(i/2)*18
 		p.FillRect(geometry.Rect(x, y+5, 7, 7), s.Color)
-		text(p, s.Name, x+11, y, 66, 16, 7.5,
+		text(p, s.Name, x+11, y, 69, 16, 8,
 			typography.FontWeightMedium, graphics.RGB(68, 86, 118), typography.TextAlignBegin)
 	}
 }

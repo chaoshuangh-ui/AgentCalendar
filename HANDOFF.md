@@ -1,7 +1,7 @@
 # AgentCalendar — 项目交接 / 对话记录
 
 > 用途：把本次对话与项目状态固化成一份记录，方便后续新会话快速「接上」。
-> 更新日期：2026-12-15
+> 更新日期：2026-12-16
 
 ---
 
@@ -37,6 +37,10 @@
 - `dc8c32e`（12-15）Fit header brand title cleanly left of tabs and align header row
 - `0159757` / `d425c53`（12-15）Keep collapsed mini pill bar always-on-top while expanded mode stays on desktop
 - `f9ae59c`（12-15）Add cartoon AI mascots and auto-detected active agent quota to mini bar
+- `8b8d0ae`（12-15）Preserve daily quota snapshot on transient failures, format codex.go, and update docs
+- `d39a11d` / `698f9af` / `e10b09a`（12-15~16）卡通小人四帧跑步动画、精确小数额度、多 Agent 独立活跃检测（修复 Codex 旧会话漏检与空闲 WAL 误判，90s 活跃窗口）
+- `886d98f` / `8359983` / `fc2df1f` / `44f91bd`（12-16）迷你胶囊条升级为 `416×78` 大号图标/字体排版 + 今日天气装扮（下雪红围巾/晴天墨镜/下雨小伞/多云白云）+ 空白处天气图标
+- `6ae38c1` / `952722f` / `7b6bded`（12-16）全界面切换为清透白蓝主题 + 电光钴蓝罗德岛呼吸水印 + 排版细节对齐修正
 
 推送命令：`git push origin master`（PowerShell 会把进度写 stderr 显示成红色报错，实际推送成功，用 `git log`/`git status` 确认即可）。
 

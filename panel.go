@@ -446,16 +446,16 @@ func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
 	}
 
 	// Show the live clock, not the time the HTTP request happened.
-	text(p, time.Now().Format("15:04"), weatherCardX+16, weatherCardY+10, 150, 40, 29,
+	text(p, time.Now().Format("15:04"), weatherCardX+16, weatherCardY+14, 150, 40, 29,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	cond := wt.Desc
 	if wt.Temp != 0 {
 		cond += "  " + fmtFloat1(wt.Temp) + "°C"
 	}
-	text(p, cond, weatherCardX+168, weatherCardY+8, weatherCardW-184, 24, 14,
+	text(p, cond, weatherCardX+168, weatherCardY+12, weatherCardW-184, 22, 14,
 		typography.FontWeightSemibold, graphics.RGB(32, 56, 94), typography.TextAlignEnd)
-	text(p, "湿度 "+itoa(wt.Humidity)+"%", weatherCardX+168, weatherCardY+36, weatherCardW-184, 20, 11,
+	text(p, "湿度 "+itoa(wt.Humidity)+"%", weatherCardX+168, weatherCardY+38, weatherCardW-184, 18, 11,
 		typography.FontWeightRegular, graphics.RGB(94, 114, 146), typography.TextAlignEnd)
 }
 
@@ -481,9 +481,9 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(255, 255, 255, 164))
 	p.DrawRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
-	text(p, "今日工作", workCardX+16, workCardY+6, 120, 16, 9,
+	text(p, "今日工作", workCardX+16, workCardY+8, 120, 14, 9,
 		typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
-	text(p, formatDuration(sec), workCardX+16, workCardY+19, 200, 34, 24,
+	text(p, formatDuration(sec), workCardX+16, workCardY+22, 200, 30, 23,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	sedSec := int64(0)
