@@ -321,17 +321,16 @@ func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running b
 func paintMascotWeatherGear(p gui.Painter, cx, headCY, sz float32, wk weatherKind) {
 	switch wk {
 	case weatherSnow:
-		// Fluffy winter beanie (warm crimson crown + white fur trim + pom-pom).
-		brimY := headCY - sz*0.25
-		crown := graphics.MoveTo(cx-sz*0.28, brimY).
-			LineTo(cx-sz*0.18, brimY-sz*0.24).
-			LineTo(cx+sz*0.18, brimY-sz*0.24).
-			LineTo(cx+sz*0.28, brimY).Close()
-		p.FillPath(crown, graphics.RGB(218, 68, 78))
-		// Fluffy white fur brim.
-		p.FillRoundRect(geometry.Rect(cx-sz*0.32, brimY-sz*0.06, sz*0.64, sz*0.12), sz*0.06, graphics.RGB(244, 248, 255))
-		// Fluffy pom-pom on top.
-		p.FillEllipse(geometry.Point{X: cx, Y: brimY - sz*0.27}, sz*0.10, sz*0.10, graphics.RGB(248, 250, 255))
+		// Cozy festive red knitted scarf wrapped around the neck with a fluttering tail.
+		sy := headCY + sz*0.21
+		red := graphics.RGB(226, 56, 68)
+		redDark := graphics.RGB(186, 38, 50)
+		stripe := graphics.RGB(255, 214, 132)
+		p.FillRoundRect(geometry.Rect(cx-sz*0.27, sy-sz*0.055, sz*0.54, sz*0.11), sz*0.05, red)
+		// Fluttering scarf tail on the right side.
+		p.FillRoundRect(geometry.Rect(cx+sz*0.08, sy+sz*0.02, sz*0.12, sz*0.19), sz*0.04, redDark)
+		p.DrawLine(geometry.Point{X: cx + sz*0.09, Y: sy + sz*0.14}, geometry.Point{X: cx + sz*0.19, Y: sy + sz*0.14}, 1.0, stripe)
+		p.DrawLine(geometry.Point{X: cx - sz*0.16, Y: sy}, geometry.Point{X: cx + sz*0.06, Y: sy}, 0.9, stripe)
 	case weatherRain, weatherStorm:
 		// Mini umbrella held above the mascot.
 		umbY := headCY - sz*0.36
@@ -374,10 +373,11 @@ func paintMascotWeatherGear(p gui.Painter, cx, headCY, sz float32, wk weatherKin
 		p.FillEllipse(geometry.Point{X: cx + sz*0.02, Y: cy - sz*0.04}, sz*0.13, sz*0.10, cCol)
 		p.FillEllipse(geometry.Point{X: cx + sz*0.15, Y: cy}, sz*0.10, sz*0.08, cCol)
 	case weatherFog:
-		// Cozy warm amber scarf wrapped at the neck.
-		sy := headCY + sz*0.21
-		p.FillRoundRect(geometry.Rect(cx-sz*0.24, sy-sz*0.05, sz*0.48, sz*0.10), sz*0.04, graphics.RGB(238, 168, 86))
-		p.FillRoundRect(geometry.Rect(cx+sz*0.06, sy+sz*0.02, sz*0.11, sz*0.16), sz*0.04, graphics.RGB(218, 146, 68))
+		// Soft silver-blue mist wisps floating near the base.
+		fy := headCY + sz*0.20
+		mist := graphics.RGBA(198, 212, 236, 195)
+		p.DrawLine(geometry.Point{X: cx - sz*0.32, Y: fy}, geometry.Point{X: cx + sz*0.26, Y: fy}, 1.3, mist)
+		p.DrawLine(geometry.Point{X: cx - sz*0.22, Y: fy + sz*0.09}, geometry.Point{X: cx + sz*0.32, Y: fy + sz*0.09}, 1.1, graphics.RGBA(198, 212, 236, 145))
 	}
 }
 

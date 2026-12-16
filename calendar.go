@@ -929,10 +929,10 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		}
 	}
 	if !hasDDL && wt.Available {
-		paintWeatherBadge(p, 198, 12, 62, 36, wt, phase)
+		paintWeatherBadge(p, 206, 12, 34, 36, wt, phase)
 		tempStr := itoa(int(math.Round(wt.Temp))) + "°"
-		text(p, tempStr, 250, 18, 42, 24, 12,
-			typography.FontWeightSemibold, graphics.RGB(186, 200, 224), typography.TextAlignEnd)
+		text(p, tempStr, 240, 18, 46, 24, 12.5,
+			typography.FontWeightSemibold, graphics.RGB(194, 208, 232), typography.TextAlignBegin)
 	}
 
 	// Active AI cartoon mascot (running + dressed for today's weather) + precise quota.
