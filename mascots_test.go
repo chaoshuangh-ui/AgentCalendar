@@ -70,3 +70,40 @@ func TestMiniAgentHitTest(t *testing.T) {
 		t.Errorf("mini agent pill hit = %d, want %d", got, hitMiniAgent)
 	}
 }
+
+func TestPerAgentIndependentRunningState(t *testing.T) {
+	now := time.Date(2026, 12, 16, 9, 41, 0, 0, time.Local)
+	act := agentActivity{
+		Latest: agentAnti,
+		At: map[string]time.Time{
+			agentCodex: now.Add(-1 * time.Minute),
+			agentAnti:  now.Add(-10 * time.Second),
+			agentTeamo: now.Add(-15 * time.Hour),
+		},
+	}
+	if !act.isRunning(agentCodex, now) {
+		t.Errorf("Codex active 1m ago should be running")
+	}
+	if !act.isRunning(agentAnti, now) {
+		t.Errorf("Antigravity active 10s ago should be running")
+	}
+	if act.isRunning(agentTeamo, now) {
+		t.Errorf("TeamoRouter active 15h ago should not be running")
+	}
+	// When TeamoRouter gets a fresh write, it immediately becomes running.
+	act.At[agentTeamo] = now.Add(-5 * time.Second)
+	if !act.isRunning(agentTeamo, now) {
+		t.Errorf("TeamoRouter active 5s ago should be running")
+	}
+}
+
+func TestLiveDetectAgentActivity(t *testing.T) {
+	now := time.Now()
+	act := detectAgentActivity(now)
+	t.Logf("Latest=%s | Codex=%v (run=%v) | Anti=%v (run=%v) | Teamo=%v (run=%v)",
+		act.Latest,
+		act.At[agentCodex].Format("2006-01-02 15:04:05"), act.isRunning(agentCodex, now),
+		act.At[agentAnti].Format("2006-01-02 15:04:05"), act.isRunning(agentAnti, now),
+		act.At[agentTeamo].Format("2006-01-02 15:04:05"), act.isRunning(agentTeamo, now),
+	)
+}

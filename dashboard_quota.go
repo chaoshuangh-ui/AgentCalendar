@@ -62,8 +62,8 @@ func (w *calendarWidget) paintDashQuota(p gui.Painter) {
 
 func dashQuotaHeader(p gui.Painter, agent, textStr string, x, y, width float32) {
 	now := time.Now()
-	detected, detectedAt := detectActiveAgentState(now)
-	running := agent == detected && !detectedAt.IsZero() && now.Sub(detectedAt) <= activeRunningWindow
+	act := detectAgentActivity(now)
+	running := act.isRunning(agent, now)
 	paintAgentMascot(p, agent, x+8, y+8, 17, running, mascotRunStep(now))
 	text(p, textStr, x+21, y, width-21, 16, dashFontHead,
 		typography.FontWeightSemibold, graphics.RGB(214, 222, 238), typography.TextAlignBegin)

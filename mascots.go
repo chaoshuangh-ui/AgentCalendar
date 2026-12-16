@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -20,9 +21,10 @@ const (
 	agentAnti  = "Antigravity"
 	agentTeamo = "TeamoRouter"
 
+	codexRootDir          = `C:\Users\32517\.codex`
 	antiConversationsRoot = `C:\Users\32517\.gemini\antigravity\conversations`
 	activeDetectCacheTTL  = 5 * time.Second
-	activeRunningWindow   = 15 * time.Minute
+	activeRunningWindow   = 5 * time.Minute
 	mascotRunStepMs       = 150 // ~6.7 steps/s smooth chibi run cycle
 )
 
@@ -30,10 +32,22 @@ var agentCycleOrder = []string{"", agentCodex, agentAnti, agentTeamo}
 
 // ---- active agent auto-detection (cached every 5s) ----
 
+type agentActivity struct {
+	Latest string
+	At     map[string]time.Time
+}
+
+func (a agentActivity) isRunning(agent string, now time.Time) bool {
+	if a.At == nil {
+		return false
+	}
+	t := a.At[agent]
+	return !t.IsZero() && now.Sub(t) <= activeRunningWindow
+}
+
 var (
 	activeAgentMu        sync.Mutex
-	activeAgentCache     string
-	activeAgentCacheTime time.Time
+	activeAgentCache     agentActivity
 	activeAgentCheckedAt time.Time
 )
 
@@ -48,6 +62,23 @@ func latestModTimeInDir(dir string) time.Time {
 			best = info.ModTime()
 		}
 	}
+	return best
+}
+
+func latestModTimeWalk(root, suffix string) time.Time {
+	var best time.Time
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if suffix != "" && !strings.HasSuffix(d.Name(), suffix) {
+			return nil
+		}
+		if info, err := d.Info(); err == nil && info.ModTime().After(best) {
+			best = info.ModTime()
+		}
+		return nil
+	})
 	return best
 }
 
@@ -73,45 +104,48 @@ func pickMostRecentAgent(codexAt, antiAt, teamoAt time.Time) (string, time.Time)
 	return best, bestAt
 }
 
-// detectActiveAgentState inspects the latest local write timestamps of Codex,
-// Antigravity, and TeamoRouter (cached for 5 seconds) and returns the most
-// recently active agent along with its latest activity timestamp.
-func detectActiveAgentState(now time.Time) (string, time.Time) {
+// detectAgentActivity inspects the latest local write timestamps of Codex,
+// Antigravity, and TeamoRouter (cached for 5 seconds) so each agent's running
+// state is tracked independently while auto mode shows the most recent one.
+func detectAgentActivity(now time.Time) agentActivity {
 	activeAgentMu.Lock()
-	if activeAgentCache != "" && now.Sub(activeAgentCheckedAt) < activeDetectCacheTTL {
-		a, at := activeAgentCache, activeAgentCacheTime
+	if activeAgentCache.Latest != "" && now.Sub(activeAgentCheckedAt) < activeDetectCacheTTL {
+		res := activeAgentCache
 		activeAgentMu.Unlock()
-		return a, at
+		return res
 	}
 	activeAgentMu.Unlock()
 
-	todayDir := filepath.Join(codexSessionsRoot,
-		fmt.Sprintf("%04d", now.Year()),
-		fmt.Sprintf("%02d", int(now.Month())),
-		fmt.Sprintf("%02d", now.Day()),
-	)
-	codexAt := latestModTimeInDir(todayDir)
-	if codexAt.IsZero() {
-		codexAt = latestFileModTime(codexSessionsRoot)
+	// Codex appends to the original session date folder when resuming an old
+	// thread, so walk all session JSONL files and also check its live WALs.
+	codexAt := latestModTimeWalk(codexSessionsRoot, ".jsonl")
+	if t := latestFileModTime(
+		filepath.Join(codexRootDir, "thread_history_1.sqlite-wal"),
+		filepath.Join(codexRootDir, "state_5.sqlite-wal"),
+	); t.After(codexAt) {
+		codexAt = t
 	}
 
-	antiAt := latestFileModTime(antiUsageCache)
-	if t := latestModTimeInDir(antiConversationsRoot); t.After(antiAt) {
-		antiAt = t
-	}
-	if t := latestModTimeInDir(antiTelemetryRoot); t.After(antiAt) {
-		antiAt = t
-	}
+	// Only watch real Antigravity conversation writes (skip noisy background telemetry).
+	antiAt := latestModTimeInDir(antiConversationsRoot)
 
+	// OpenCode / TeamoRouter writes directly to opencode.db / opencode.db-wal.
 	teamoAt := latestFileModTime(dbPath, dbPath+"-wal")
 
-	picked, pickedAt := pickMostRecentAgent(codexAt, antiAt, teamoAt)
+	picked, _ := pickMostRecentAgent(codexAt, antiAt, teamoAt)
+	act := agentActivity{
+		Latest: picked,
+		At: map[string]time.Time{
+			agentCodex: codexAt,
+			agentAnti:  antiAt,
+			agentTeamo: teamoAt,
+		},
+	}
 	activeAgentMu.Lock()
-	activeAgentCache = picked
-	activeAgentCacheTime = pickedAt
+	activeAgentCache = act
 	activeAgentCheckedAt = now
 	activeAgentMu.Unlock()
-	return picked, pickedAt
+	return act
 }
 
 // ---- concrete remaining quota summary for one agent ----

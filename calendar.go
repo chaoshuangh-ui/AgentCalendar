@@ -922,12 +922,12 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 
 	// Active AI cartoon mascot (running when active) + precise remaining quota (click to cycle).
 	now := time.Now()
-	detected, detectedAt := detectActiveAgentState(now)
+	act := detectAgentActivity(now)
 	activeAgent := m.miniAgent
 	if activeAgent == "" {
-		activeAgent = detected
+		activeAgent = act.Latest
 	}
-	isRunning := activeAgent == detected && !idle && !detectedAt.IsZero() && now.Sub(detectedAt) <= activeRunningWindow
+	isRunning := !idle && act.isRunning(activeAgent, now)
 	qs := summarizeAgentQuota(activeAgent, m.data)
 	pillBg := graphics.RGBA(28, 33, 46, 235)
 	if w.hover == hitMiniAgent {
