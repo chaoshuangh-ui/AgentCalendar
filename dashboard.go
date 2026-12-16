@@ -49,19 +49,19 @@ var dashRangeNames = [2]string{"近 7 天", "近 30 天"}
 var dashServiceOrder = []string{"TeamoRouter", "Codex", "Antigravity"}
 
 var dashServiceColors = map[string]graphics.Color{
-	"TeamoRouter": graphics.RGB(128, 114, 232), // indigo-violet (cool-matched)
-	"Codex":       graphics.RGB(32, 150, 150),  // teal
-	"Antigravity": graphics.RGB(48, 130, 246),  // bright blue
+	"TeamoRouter": graphics.RGB(78, 56, 186),  // deep royal indigo
+	"Codex":       graphics.RGB(12, 114, 118), // deep ocean teal
+	"Antigravity": graphics.RGB(20, 82, 204),  // deep sapphire cobalt
 }
 
 // Model-family colours are only used inside the click tooltip now.
 var dashModelColors = map[string]graphics.Color{
-	"Claude":   graphics.RGB(198, 104, 72),
-	"GPT":      graphics.RGB(58, 62, 72),
-	"Gemini":   graphics.RGB(48, 130, 246),
-	"Kimi":     graphics.RGB(142, 94, 214),
-	"DeepSeek": graphics.RGB(32, 150, 150),
-	"Other":    graphics.RGB(120, 128, 142),
+	"Claude":   graphics.RGB(172, 72, 42),
+	"GPT":      graphics.RGB(38, 46, 64),
+	"Gemini":   graphics.RGB(20, 82, 204),
+	"Kimi":     graphics.RGB(94, 56, 178),
+	"DeepSeek": graphics.RGB(12, 114, 118),
+	"Other":    graphics.RGB(78, 92, 116),
 }
 
 // modelFamily collapses the many concrete model names into the legend groups.
