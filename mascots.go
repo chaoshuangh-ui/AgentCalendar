@@ -382,59 +382,60 @@ func paintWeatherBadge(p gui.Painter, x, y, w, h float32, wt weatherData, phase 
 	if wk == weatherNone {
 		return
 	}
-	cx := x + 16
+	scale := h / 36.0
+	if scale < 1 {
+		scale = 1
+	}
+	cx := x + w/2
 	cy := y + h/2
-	drift := float32((phase - 0.5) * 3.0)
+	drift := float32((phase - 0.5) * 3.2)
 
 	switch wk {
 	case weatherSnow:
-		paintSnowflake(p, cx, cy+drift*0.6, 6.5, graphics.RGBA(218, 238, 255, 235))
-		if w >= 58 {
-			paintSnowflake(p, cx+18, cy-7-drift*0.5, 4.0, graphics.RGBA(186, 220, 255, 175))
-			paintSnowflake(p, cx+24, cy+8+drift*0.7, 3.4, graphics.RGBA(218, 238, 255, 150))
-		}
+		paintSnowflake(p, cx, cy+drift*0.6, 8.0*scale, graphics.RGBA(218, 238, 255, 240))
+		paintSnowflake(p, cx+11*scale, cy-9*scale-drift*0.5, 4.0*scale, graphics.RGBA(186, 220, 255, 175))
 	case weatherRain:
-		cCol := graphics.RGBA(174, 196, 226, 225)
-		p.FillEllipse(geometry.Point{X: cx - 4, Y: cy - 3}, 5, 4, cCol)
-		p.FillEllipse(geometry.Point{X: cx + 2, Y: cy - 5}, 6, 4.8, cCol)
-		p.FillEllipse(geometry.Point{X: cx + 7, Y: cy - 3}, 4.5, 3.8, cCol)
-		dropCol := graphics.RGBA(112, 192, 255, 220)
+		cCol := graphics.RGBA(174, 196, 226, 230)
+		p.FillEllipse(geometry.Point{X: cx - 5*scale, Y: cy - 3.5*scale}, 5.5*scale, 4.5*scale, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 2*scale, Y: cy - 6*scale}, 6.8*scale, 5.4*scale, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 8*scale, Y: cy - 3.5*scale}, 5*scale, 4.2*scale, cCol)
+		dropCol := graphics.RGBA(112, 192, 255, 230)
 		for i := 0; i < 3; i++ {
-			dx := cx - 4 + float32(i)*5
-			dy := cy + 3 + float32(math.Mod(float64(i)*2.5+phase*5, 5))
-			p.DrawLine(geometry.Point{X: dx, Y: dy}, geometry.Point{X: dx - 1.5, Y: dy + 4}, 1.3, dropCol)
+			dx := cx - 5*scale + float32(i)*5.5*scale
+			dy := cy + 3*scale + float32(math.Mod(float64(i)*2.5+phase*5, 5))*scale
+			p.DrawLine(geometry.Point{X: dx, Y: dy}, geometry.Point{X: dx - 1.8*scale, Y: dy + 4.8*scale}, 1.5, dropCol)
 		}
 	case weatherStorm:
-		cCol := graphics.RGBA(146, 158, 196, 230)
-		p.FillEllipse(geometry.Point{X: cx - 4, Y: cy - 3}, 5, 4, cCol)
-		p.FillEllipse(geometry.Point{X: cx + 2, Y: cy - 5}, 6, 4.8, cCol)
-		p.FillEllipse(geometry.Point{X: cx + 7, Y: cy - 3}, 4.5, 3.8, cCol)
-		bolt := graphics.MoveTo(cx+2, cy-1).LineTo(cx-2, cy+5).LineTo(cx+2, cy+5).LineTo(cx-1, cy+10).Close()
+		cCol := graphics.RGBA(146, 158, 196, 235)
+		p.FillEllipse(geometry.Point{X: cx - 5*scale, Y: cy - 3.5*scale}, 5.5*scale, 4.5*scale, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 2*scale, Y: cy - 6*scale}, 6.8*scale, 5.4*scale, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 8*scale, Y: cy - 3.5*scale}, 5*scale, 4.2*scale, cCol)
+		bolt := graphics.MoveTo(cx+2*scale, cy-1*scale).LineTo(cx-2.5*scale, cy+5.5*scale).LineTo(cx+2*scale, cy+5.5*scale).LineTo(cx-1.2*scale, cy+11*scale).Close()
 		p.FillPath(bolt, graphics.RGB(255, 212, 82))
 	case weatherClear:
 		sunCol := graphics.RGB(255, 204, 88)
-		p.FillEllipse(geometry.Point{X: cx, Y: cy}, 5.2, 5.2, sunCol)
-		rayCol := graphics.RGBA(255, 214, 118, byte(math.Round(150+90*phase)))
+		p.FillEllipse(geometry.Point{X: cx, Y: cy}, 6.0*scale, 6.0*scale, sunCol)
+		rayCol := graphics.RGBA(255, 214, 118, byte(math.Round(155+90*phase)))
 		for i := 0; i < 8; i++ {
 			ang := float64(i) * math.Pi / 4
-			r0, r1 := float32(7.2), float32(9.6)
+			r0, r1 := 8.2*scale, 11.2*scale
 			p.DrawLine(
 				geometry.Point{X: cx + r0*float32(math.Cos(ang)), Y: cy + r0*float32(math.Sin(ang))},
 				geometry.Point{X: cx + r1*float32(math.Cos(ang)), Y: cy + r1*float32(math.Sin(ang))},
-				1.3, rayCol,
+				1.5, rayCol,
 			)
 		}
 	case weatherFog:
-		fCol := graphics.RGBA(186, 198, 222, 200)
+		fCol := graphics.RGBA(186, 198, 222, 210)
 		for i := -1; i <= 1; i++ {
-			fy := cy + float32(i)*4.5
-			p.DrawLine(geometry.Point{X: cx - 8 + drift*0.4, Y: fy}, geometry.Point{X: cx + 8 + drift*0.4, Y: fy}, 1.5, fCol)
+			fy := cy + float32(i)*5.2*scale
+			p.DrawLine(geometry.Point{X: cx - 9*scale + drift*0.4, Y: fy}, geometry.Point{X: cx + 9*scale + drift*0.4, Y: fy}, 1.7, fCol)
 		}
 	default: // weatherCloudy
-		cCol := graphics.RGBA(202, 214, 236, 225)
-		p.FillEllipse(geometry.Point{X: cx - 5, Y: cy + 1}, 5.5, 4.4, cCol)
-		p.FillEllipse(geometry.Point{X: cx + 1, Y: cy - 2}, 6.8, 5.4, cCol)
-		p.FillEllipse(geometry.Point{X: cx + 7, Y: cy + 1}, 5.2, 4.2, cCol)
+		cCol := graphics.RGBA(202, 214, 236, 230)
+		p.FillEllipse(geometry.Point{X: cx - 6*scale, Y: cy + 1.2*scale}, 6.2*scale, 5.0*scale, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 1*scale, Y: cy - 2.4*scale}, 7.6*scale, 6.2*scale, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 8*scale, Y: cy + 1.2*scale}, 5.8*scale, 4.8*scale, cCol)
 	}
 }
 
