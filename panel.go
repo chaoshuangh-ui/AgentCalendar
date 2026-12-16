@@ -436,7 +436,7 @@ func panelSection(p gui.Painter, label string, y float32, right string) {
 
 func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
 	panelSection(p, "WEATHER", 100, wt.City)
-	p.FillRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, graphics.RGBA(255, 255, 255, 198))
+	p.FillRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, graphics.RGBA(255, 255, 255, 164))
 	p.DrawRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
 	if !wt.Available {
@@ -478,7 +478,7 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 	}
 	panelSection(p, "WORK TIME", 188, goalLabel)
 
-	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(255, 255, 255, 198))
+	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(255, 255, 255, 164))
 	p.DrawRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
 	text(p, "今日工作", workCardX+16, workCardY+6, 120, 16, 9,
@@ -712,7 +712,7 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 
 	items := w.model.panel.deadlines()
 	h := deadlineCardHeight(items)
-	p.FillRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, graphics.RGBA(255, 255, 255, 198))
+	p.FillRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, graphics.RGBA(255, 255, 255, 164))
 	p.DrawRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, 1, graphics.RGBA(198, 216, 242, 230))
 
 	if len(items) == 0 {
@@ -782,7 +782,7 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 	items := w.model.panel.todayTodos(today)
 	rows := computeTodoRows(items, cardTop)
 	h := todoCardHeightFromRows(rows)
-	p.FillRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, graphics.RGBA(255, 255, 255, 198))
+	p.FillRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, graphics.RGBA(255, 255, 255, 164))
 	p.DrawRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
 	if len(items) == 0 {

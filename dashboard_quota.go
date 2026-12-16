@@ -47,7 +47,7 @@ func dashQuotaBar(p gui.Painter, x, y, w, h float32, remaining float64) {
 // the snapshots already fetched by loadData, so no extra network calls.
 func (w *calendarWidget) paintDashQuota(p gui.Painter) {
 	r := geometry.Rect(dashQuotaX, dashQuotaY, dashQuotaW, dashQuotaH)
-	p.FillRoundRect(r, 10, graphics.RGBA(255, 255, 255, 198))
+	p.FillRoundRect(r, 10, graphics.RGBA(255, 255, 255, 164))
 	p.DrawRoundRect(r, 10, 1, graphics.RGBA(198, 216, 242, 230))
 
 	p.DrawLine(geometry.Point{X: dashQuotaX + 12, Y: dashQuotaSplitY},

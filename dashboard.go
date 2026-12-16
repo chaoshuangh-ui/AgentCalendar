@@ -324,7 +324,7 @@ func (w *calendarWidget) paintDashLegend(p gui.Painter, d dashData) {
 
 func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 	px, py, pw, ph := dashChartX, dashChartY, dashChartW, dashChartH
-	p.FillRoundRect(geometry.Rect(px, py, pw, ph), 10, graphics.RGBA(244, 248, 255, 192))
+	p.FillRoundRect(geometry.Rect(px, py, pw, ph), 10, graphics.RGBA(244, 248, 255, 162))
 	p.DrawRoundRect(geometry.Rect(px, py, pw, ph), 10, 1, graphics.RGBA(198, 216, 242, 230))
 
 	left := px + dashPlotLeftPad
