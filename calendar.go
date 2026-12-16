@@ -19,7 +19,7 @@ import (
 // ---- layout constants (DIP) ----
 const (
 	winW, winH   float32 = 400, 520
-	miniH        float32 = 52
+	miniW, miniH float32 = 468, 60
 	cardX, cardY float32 = 0, 0
 	cardW, cardH float32 = winW, winH
 	contentX     float32 = 28
@@ -50,11 +50,11 @@ const (
 	zoomLabelW                   float32 = 24
 	zoomLabelH                   float32 = 12
 
-	// Mini pill bar button positions (in 400x52 design space).
-	miniAgentX, miniAgentY   float32 = 232, 10
-	miniAgentW, miniAgentH   float32 = 92, 32
-	miniLockX, miniLockY     float32 = 338, 26
-	miniExpandX, miniExpandY float32 = 364, 26
+	// Mini pill bar button positions (in spacious 468x60 design space).
+	miniAgentX, miniAgentY   float32 = 302, 11
+	miniAgentW, miniAgentH   float32 = 98, 38
+	miniLockX, miniLockY     float32 = 418, 30
+	miniExpandX, miniExpandY float32 = 446, 30
 
 	// Popup geometry. The taller popup fits the day summary plus a quota
 	// section for all three services.
@@ -172,6 +172,13 @@ func (w *calendarWidget) designPos(p geometry.Point) geometry.Point {
 	return geometry.Point{X: p.X / k, Y: p.Y / k}
 }
 
+func (m *appModel) designSize() (float32, float32) {
+	if m.mini {
+		return miniW, miniH
+	}
+	return winW, winH
+}
+
 // applyWindowSize resizes the native window to match the current zoom. The
 // rounded card fills the whole client, so the frame and the content scale
 // together and the corner arcs stay intact at every level.
@@ -183,12 +190,9 @@ func (m *appModel) applyWindowSize() {
 	if z <= 0 {
 		z = 1
 	}
-	w := int(winW*z + 0.5)
-	targetH := winH
-	if m.mini {
-		targetH = miniH
-	}
-	h := int(targetH*z + 0.5)
+	dw, dh := m.designSize()
+	w := int(dw*z + 0.5)
+	h := int(dh*z + 0.5)
 	// For a desktop child hWndInsertAfter is ignored; keep the current z-order
 	// and position and only change the size.
 	_ = winapi.SetWindowPos(m.hwnd, winapi.HWND(0), 0, 0, w, h,
@@ -217,11 +221,8 @@ func (w *calendarWidget) toggleMini() {
 		if z <= 0 {
 			z = 1
 		}
-		targetH := winH
-		if m.mini {
-			targetH = miniH
-		}
-		nw, nh := int(winW*z+0.5), int(targetH*z+0.5)
+		dw, dh := m.designSize()
+		nw, nh := int(dw*z+0.5), int(dh*z+0.5)
 		if !havePos {
 			sx, sy = m.winX, m.winY
 		}
@@ -761,7 +762,8 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 	// 1.25 scale. Apply `shrink` (widget DIP width / design width = 320/400)
 	// so the 400x520 design maps exactly onto the widget bounds; the base
 	// scale then fills the whole physical client with no white border.
-	if k := w.Rect().Width / winW; k > 0 {
+	dw, _ := m.designSize()
+	if k := w.Rect().Width / dw; k > 0 {
 		w.scaleK = k // keep painting and hit-testing in the same scale
 	}
 	p.Save()
@@ -824,22 +826,25 @@ func (w *calendarWidget) paintMiniButton(p gui.Painter) {
 	p.DrawLine(geometry.Point{X: miniX, Y: miniY - 2}, geometry.Point{X: miniX + 3.5, Y: miniY + 1.5}, 1.7, fg)
 }
 
-// paintMiniBar renders the collapsed 400x52 pill bar: live clock, today's work
-// duration + mini goal bar, nearest DDL badge, 3-service quota dots, lock, and
-// expand button.
+// paintMiniBar renders the collapsed 468x60 pill bar with generous breathing
+// room: live clock, today's work duration + goal bar, ambient weather icons
+// (and optional DDL), active AI mascot dressed for today's weather + precise
+// quota, lock, and expand button.
 func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	m := w.model
-	pill := geometry.Rect(0, 0, winW, miniH)
-	p.FillRoundRect(pill, 22, graphics.RGBA(19, 22, 30, 255))
-	p.DrawRoundRect(pill, 22, 1.2, breathBorderColor(phase))
+	pill := geometry.Rect(0, 0, miniW, miniH)
+	p.FillRoundRect(pill, 26, graphics.RGBA(19, 22, 30, 255))
+	p.DrawRoundRect(pill, 26, 1.2, breathBorderColor(phase))
 
+	var wt weatherData
 	var sec int64
 	var idle bool
 	var sedSec int64
 	if m.tracker != nil {
-		_, sec, _, _, _, idle = m.tracker.snapshot()
+		wt, sec, _, _, _, idle = m.tracker.snapshot()
 		sedSec = m.tracker.sedentarySec()
 	}
+	wk := classifyWeather(wt)
 	goalSec := int64(defaultWorkGoalMin * 60)
 	if m.panel != nil {
 		goalSec = m.panel.workGoalSec()
@@ -861,29 +866,33 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, 4, 4, dotCol)
 
 	// Live clock.
-	text(p, time.Now().Format("15:04"), 32, 11, 54, 30, 16.5,
+	text(p, time.Now().Format("15:04"), 36, 14, 62, 32, 18,
 		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
 
 	// Today's work time + compact goal progress bar.
-	text(p, formatDuration(sec), 88, 10, 68, 20, 11.5,
+	text(p, formatDuration(sec), 108, 13, 76, 20, 12,
 		typography.FontWeightSemibold, graphics.RGB(214, 220, 236), typography.TextAlignBegin)
-	p.FillRoundRect(geometry.Rect(88, 34, 62, 3.5), 2, graphics.RGBA(44, 50, 66, 255))
+	p.FillRoundRect(geometry.Rect(108, 38, 70, 3.5), 2, graphics.RGBA(44, 50, 66, 255))
 	if goalSec > 0 && sec > 0 {
 		frac := float32(sec) / float32(goalSec)
 		if frac > 1 {
 			frac = 1
 		}
-		fw := 62 * frac
+		fw := 70 * frac
 		if fw < 3.5 {
 			fw = 3.5
 		}
-		p.FillRoundRect(geometry.Rect(88, 34, fw, 3.5), 2, dotCol)
+		p.FillRoundRect(geometry.Rect(108, 38, fw, 3.5), 2, dotCol)
 	}
 
-	// Nearest upcoming deadline badge (if any).
+	// Open middle zone: ambient weather icon (snowflakes, raindrops, sun, clouds)
+	// plus either the nearest DDL badge or live temperature.
+	hasDDL := false
 	if m.panel != nil {
 		dls := m.panel.deadlines()
 		if len(dls) > 0 {
+			hasDDL = true
+			paintWeatherBadge(p, 190, 12, 34, 36, wt, phase)
 			now := time.Now()
 			pick := dls[0]
 			for _, it := range dls {
@@ -914,13 +923,19 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 					tag = itoa(days) + "d"
 				}
 			}
-			p.FillRoundRect(geometry.Rect(156, 14, 70, 24), 10, bg)
-			text(p, pick.Title+"·"+tag, 160, 14, 62, 24, 9,
+			p.FillRoundRect(geometry.Rect(226, 17, 68, 26), 11, bg)
+			text(p, pick.Title+"·"+tag, 230, 17, 60, 26, 9,
 				typography.FontWeightSemibold, fg, typography.TextAlignCenter)
 		}
 	}
+	if !hasDDL && wt.Available {
+		paintWeatherBadge(p, 198, 12, 62, 36, wt, phase)
+		tempStr := itoa(int(math.Round(wt.Temp))) + "°"
+		text(p, tempStr, 250, 18, 42, 24, 12,
+			typography.FontWeightSemibold, graphics.RGB(186, 200, 224), typography.TextAlignEnd)
+	}
 
-	// Active AI cartoon mascot (running when active) + precise remaining quota (click to cycle).
+	// Active AI cartoon mascot (running + dressed for today's weather) + precise quota.
 	now := time.Now()
 	act := detectAgentActivity(now)
 	activeAgent := m.miniAgent
@@ -933,20 +948,20 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	if w.hover == hitMiniAgent {
 		pillBg = graphics.RGBA(40, 47, 66, 245)
 	}
-	p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 11, pillBg)
-	p.DrawRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 11, 1, agentAccentColor(activeAgent))
+	p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 13, pillBg)
+	p.DrawRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 13, 1, agentAccentColor(activeAgent))
 
-	paintAgentMascot(p, activeAgent, miniAgentX+18, miniAgentY+17, 25, isRunning, mascotRunStep(now))
+	paintAgentMascot(p, activeAgent, miniAgentX+20, miniAgentY+20, 27, isRunning, mascotRunStep(now), wk)
 
 	valCol := quotaColor(qs.Remaining)
 	if !qs.Available {
 		valCol = graphics.RGB(140, 150, 172)
 	}
-	text(p, qs.ValueText, miniAgentX+34, miniAgentY+3, 52, 17, 11,
+	text(p, qs.ValueText, miniAgentX+38, miniAgentY+5, 54, 18, 11.5,
 		typography.FontWeightBold, valCol, typography.TextAlignEnd)
 
 	// Mini remaining quota bar right under the precise number.
-	barX, barY, barW, barH := miniAgentX+36, miniAgentY+23, float32(49), float32(3.5)
+	barX, barY, barW, barH := miniAgentX+40, miniAgentY+27, float32(51), float32(3.5)
 	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2, graphics.RGBA(48, 55, 72, 255))
 	if qs.Available && qs.Remaining > 0 {
 		fw := barW * float32(qs.Remaining)

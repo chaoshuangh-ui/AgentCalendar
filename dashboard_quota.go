@@ -60,11 +60,15 @@ func (w *calendarWidget) paintDashQuota(p gui.Painter) {
 	w.paintDashAntiQuota(p, dashQuotaX+10, 324)
 }
 
-func dashQuotaHeader(p gui.Painter, agent, textStr string, x, y, width float32) {
+func (w *calendarWidget) dashQuotaHeader(p gui.Painter, agent, textStr string, x, y, width float32) {
 	now := time.Now()
 	act := detectAgentActivity(now)
 	running := act.isRunning(agent, now)
-	paintAgentMascot(p, agent, x+8, y+8, 17, running, mascotRunStep(now))
+	var wt weatherData
+	if w.model.tracker != nil {
+		wt, _, _, _, _, _ = w.model.tracker.snapshot()
+	}
+	paintAgentMascot(p, agent, x+8, y+8, 17, running, mascotRunStep(now), classifyWeather(wt))
 	text(p, textStr, x+21, y, width-21, 16, dashFontHead,
 		typography.FontWeightSemibold, graphics.RGB(214, 222, 238), typography.TextAlignBegin)
 }
@@ -75,7 +79,7 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 	if c != nil && c.Plan != "" {
 		heading += "  " + strings.ToUpper(c.Plan)
 	}
-	dashQuotaHeader(p, agentCodex, heading, x, dashQuotaHead0, width)
+	w.dashQuotaHeader(p, agentCodex, heading, x, dashQuotaHead0, width)
 
 	if c == nil || !c.Available || c.Error != "" {
 		msg := "unavailable"
@@ -118,7 +122,7 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 }
 
 func (w *calendarWidget) paintDashTeamoQuota(p gui.Painter, x, width float32) {
-	dashQuotaHeader(p, agentTeamo, "TEAMOROUTER", x, dashQuotaHead0, width)
+	w.dashQuotaHeader(p, agentTeamo, "TEAMOROUTER", x, dashQuotaHead0, width)
 	bal := w.model.data.Balance
 	// The amount keeps its emphasised size, but its 22px box ends before the
 	// caption box starts, so the two baselines no longer collide.
@@ -135,7 +139,7 @@ func (w *calendarWidget) paintDashTeamoQuota(p gui.Painter, x, width float32) {
 }
 
 func (w *calendarWidget) paintDashAntiQuota(p gui.Painter, x, width float32) {
-	dashQuotaHeader(p, agentAnti, "ANTIGRAVITY", x, dashQuotaHead1, width)
+	w.dashQuotaHeader(p, agentAnti, "ANTIGRAVITY", x, dashQuotaHead1, width)
 	a := w.model.data.Anti
 	if a == nil || !a.Available || a.Error != "" {
 		msg := "not running"

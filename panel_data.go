@@ -798,6 +798,7 @@ type weatherData struct {
 	Available bool
 	City      string
 	Desc      string
+	Code      int
 	Humidity  int
 	Temp      float64
 }
@@ -853,6 +854,7 @@ func fetchWeather(p *panelState) weatherData {
 	out.Available = true
 	out.Temp = mr.Current.Temp
 	out.Humidity = mr.Current.Humidity
+	out.Code = mr.Current.Code
 	out.Desc = weatherDesc(mr.Current.Code)
 	return out
 }

@@ -30,6 +30,43 @@ const (
 
 var agentCycleOrder = []string{"", agentCodex, agentAnti, agentTeamo}
 
+// ---- weather visual mood ----
+
+type weatherKind int
+
+const (
+	weatherNone weatherKind = iota
+	weatherClear
+	weatherCloudy
+	weatherFog
+	weatherRain
+	weatherSnow
+	weatherStorm
+)
+
+func classifyWeather(wt weatherData) weatherKind {
+	if !wt.Available {
+		return weatherNone
+	}
+	c := wt.Code
+	switch {
+	case c == 0:
+		return weatherClear
+	case c == 1, c == 2, c == 3:
+		return weatherCloudy
+	case c == 45, c == 48:
+		return weatherFog
+	case (c >= 71 && c <= 77) || c == 85 || c == 86:
+		return weatherSnow
+	case c >= 95:
+		return weatherStorm
+	case (c >= 51 && c <= 67) || (c >= 80 && c <= 82):
+		return weatherRain
+	default:
+		return weatherCloudy
+	}
+}
+
 // ---- active agent auto-detection (cached every 5s) ----
 
 type agentActivity struct {
@@ -253,14 +290,16 @@ func mascotRunStep(now time.Time) int {
 // paintAgentMascot draws one of the three cute vector AI mascots centered at
 // (cx, cy) with bounding size sz. When running is true, the mascot animates a
 // bouncy chibi run cycle with swinging legs and trailing speed puffs.
-func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running bool, runStep int) {
+// Today's weather adds a matching seasonal accessory (e.g. fluffy winter hat on
+// snow days, mini umbrella on rain days, cool shades on sunny days).
+func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running bool, runStep int, wk weatherKind) {
 	bobY := float32(0)
 	if running {
 		// Vertical bounce on stride frames.
 		bob := [4]float32{-1.2, 0.3, -1.2, 0.5}
 		bobY = bob[runStep&3] * (sz / 24.0)
 	}
-	headCY := cy - sz*0.10 + bobY
+	headCY := cy - sz*0.08 + bobY
 	bodyCol := agentAccentColor(agent)
 
 	// Draw animated running legs (or calm standing feet) beneath the head.
@@ -274,6 +313,149 @@ func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running b
 	default:
 		paintTeamoHead(p, cx, headCY, sz)
 	}
+
+	paintMascotWeatherGear(p, cx, headCY, sz, wk)
+}
+
+// paintMascotWeatherGear dresses the mascot according to today's weather.
+func paintMascotWeatherGear(p gui.Painter, cx, headCY, sz float32, wk weatherKind) {
+	switch wk {
+	case weatherSnow:
+		// Fluffy winter beanie (warm crimson crown + white fur trim + pom-pom).
+		brimY := headCY - sz*0.25
+		crown := graphics.MoveTo(cx-sz*0.28, brimY).
+			LineTo(cx-sz*0.18, brimY-sz*0.24).
+			LineTo(cx+sz*0.18, brimY-sz*0.24).
+			LineTo(cx+sz*0.28, brimY).Close()
+		p.FillPath(crown, graphics.RGB(218, 68, 78))
+		// Fluffy white fur brim.
+		p.FillRoundRect(geometry.Rect(cx-sz*0.32, brimY-sz*0.06, sz*0.64, sz*0.12), sz*0.06, graphics.RGB(244, 248, 255))
+		// Fluffy pom-pom on top.
+		p.FillEllipse(geometry.Point{X: cx, Y: brimY - sz*0.27}, sz*0.10, sz*0.10, graphics.RGB(248, 250, 255))
+	case weatherRain, weatherStorm:
+		// Mini umbrella held above the mascot.
+		umbY := headCY - sz*0.36
+		canopyCol := graphics.RGB(94, 174, 255)
+		if wk == weatherStorm {
+			canopyCol = graphics.RGB(122, 108, 224)
+		}
+		// Umbrella handle.
+		p.DrawLine(geometry.Point{X: cx + sz*0.18, Y: headCY + sz*0.16}, geometry.Point{X: cx + sz*0.18, Y: umbY}, sz*0.055, graphics.RGB(206, 214, 232))
+		// Umbrella dome.
+		dome := graphics.MoveTo(cx-sz*0.16, umbY+sz*0.04).
+			LineTo(cx+sz*0.02, umbY-sz*0.16).
+			LineTo(cx+sz*0.18, umbY-sz*0.20).
+			LineTo(cx+sz*0.34, umbY-sz*0.16).
+			LineTo(cx+sz*0.50, umbY+sz*0.04).Close()
+		p.FillPath(dome, canopyCol)
+		if wk == weatherStorm {
+			// Tiny golden lightning bolt next to the canopy.
+			bolt := graphics.MoveTo(cx-sz*0.30, umbY-sz*0.02).
+				LineTo(cx-sz*0.38, umbY+sz*0.14).
+				LineTo(cx-sz*0.28, umbY+sz*0.14).
+				LineTo(cx-sz*0.34, umbY+sz*0.28).Close()
+			p.FillPath(bolt, graphics.RGB(255, 214, 84))
+		}
+	case weatherClear:
+		// Cool amber-tinted sunglasses over the eyes.
+		ey := headCY + sz*0.01
+		lensCol := graphics.RGBA(18, 22, 34, 235)
+		rimCol := graphics.RGB(255, 206, 92)
+		p.FillRoundRect(geometry.Rect(cx-sz*0.26, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, lensCol)
+		p.FillRoundRect(geometry.Rect(cx+sz*0.04, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, lensCol)
+		p.DrawRoundRect(geometry.Rect(cx-sz*0.26, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, 0.9, rimCol)
+		p.DrawRoundRect(geometry.Rect(cx+sz*0.04, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, 0.9, rimCol)
+		p.DrawLine(geometry.Point{X: cx - sz*0.04, Y: ey - sz*0.01}, geometry.Point{X: cx + sz*0.04, Y: ey - sz*0.01}, 1.0, rimCol)
+	case weatherCloudy:
+		// Soft little cloud floating just above the head.
+		cy := headCY - sz*0.39
+		cCol := graphics.RGBA(224, 232, 248, 225)
+		p.FillEllipse(geometry.Point{X: cx - sz*0.12, Y: cy}, sz*0.11, sz*0.08, cCol)
+		p.FillEllipse(geometry.Point{X: cx + sz*0.02, Y: cy - sz*0.04}, sz*0.13, sz*0.10, cCol)
+		p.FillEllipse(geometry.Point{X: cx + sz*0.15, Y: cy}, sz*0.10, sz*0.08, cCol)
+	case weatherFog:
+		// Cozy warm amber scarf wrapped at the neck.
+		sy := headCY + sz*0.21
+		p.FillRoundRect(geometry.Rect(cx-sz*0.24, sy-sz*0.05, sz*0.48, sz*0.10), sz*0.04, graphics.RGB(238, 168, 86))
+		p.FillRoundRect(geometry.Rect(cx+sz*0.06, sy+sz*0.02, sz*0.11, sz*0.16), sz*0.04, graphics.RGB(218, 146, 68))
+	}
+}
+
+// paintWeatherBadge draws ambient weather icons (snowflakes, raindrops, sun,
+// clouds, fog waves, storm) in the mini pill bar's open space.
+func paintWeatherBadge(p gui.Painter, x, y, w, h float32, wt weatherData, phase float64) {
+	wk := classifyWeather(wt)
+	if wk == weatherNone {
+		return
+	}
+	cx := x + 16
+	cy := y + h/2
+	drift := float32((phase - 0.5) * 3.0)
+
+	switch wk {
+	case weatherSnow:
+		paintSnowflake(p, cx, cy+drift*0.6, 6.5, graphics.RGBA(218, 238, 255, 235))
+		if w >= 58 {
+			paintSnowflake(p, cx+18, cy-7-drift*0.5, 4.0, graphics.RGBA(186, 220, 255, 175))
+			paintSnowflake(p, cx+24, cy+8+drift*0.7, 3.4, graphics.RGBA(218, 238, 255, 150))
+		}
+	case weatherRain:
+		cCol := graphics.RGBA(174, 196, 226, 225)
+		p.FillEllipse(geometry.Point{X: cx - 4, Y: cy - 3}, 5, 4, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 2, Y: cy - 5}, 6, 4.8, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 7, Y: cy - 3}, 4.5, 3.8, cCol)
+		dropCol := graphics.RGBA(112, 192, 255, 220)
+		for i := 0; i < 3; i++ {
+			dx := cx - 4 + float32(i)*5
+			dy := cy + 3 + float32(math.Mod(float64(i)*2.5+phase*5, 5))
+			p.DrawLine(geometry.Point{X: dx, Y: dy}, geometry.Point{X: dx - 1.5, Y: dy + 4}, 1.3, dropCol)
+		}
+	case weatherStorm:
+		cCol := graphics.RGBA(146, 158, 196, 230)
+		p.FillEllipse(geometry.Point{X: cx - 4, Y: cy - 3}, 5, 4, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 2, Y: cy - 5}, 6, 4.8, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 7, Y: cy - 3}, 4.5, 3.8, cCol)
+		bolt := graphics.MoveTo(cx+2, cy-1).LineTo(cx-2, cy+5).LineTo(cx+2, cy+5).LineTo(cx-1, cy+10).Close()
+		p.FillPath(bolt, graphics.RGB(255, 212, 82))
+	case weatherClear:
+		sunCol := graphics.RGB(255, 204, 88)
+		p.FillEllipse(geometry.Point{X: cx, Y: cy}, 5.2, 5.2, sunCol)
+		rayCol := graphics.RGBA(255, 214, 118, byte(math.Round(150+90*phase)))
+		for i := 0; i < 8; i++ {
+			ang := float64(i) * math.Pi / 4
+			r0, r1 := float32(7.2), float32(9.6)
+			p.DrawLine(
+				geometry.Point{X: cx + r0*float32(math.Cos(ang)), Y: cy + r0*float32(math.Sin(ang))},
+				geometry.Point{X: cx + r1*float32(math.Cos(ang)), Y: cy + r1*float32(math.Sin(ang))},
+				1.3, rayCol,
+			)
+		}
+	case weatherFog:
+		fCol := graphics.RGBA(186, 198, 222, 200)
+		for i := -1; i <= 1; i++ {
+			fy := cy + float32(i)*4.5
+			p.DrawLine(geometry.Point{X: cx - 8 + drift*0.4, Y: fy}, geometry.Point{X: cx + 8 + drift*0.4, Y: fy}, 1.5, fCol)
+		}
+	default: // weatherCloudy
+		cCol := graphics.RGBA(202, 214, 236, 225)
+		p.FillEllipse(geometry.Point{X: cx - 5, Y: cy + 1}, 5.5, 4.4, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 1, Y: cy - 2}, 6.8, 5.4, cCol)
+		p.FillEllipse(geometry.Point{X: cx + 7, Y: cy + 1}, 5.2, 4.2, cCol)
+	}
+}
+
+func paintSnowflake(p gui.Painter, cx, cy, r float32, col graphics.Color) {
+	sw := float32(1.2)
+	if r < 4.5 {
+		sw = 0.9
+	}
+	for i := 0; i < 3; i++ {
+		ang := float64(i) * math.Pi / 3
+		dx := r * float32(math.Cos(ang))
+		dy := r * float32(math.Sin(ang))
+		p.DrawLine(geometry.Point{X: cx - dx, Y: cy - dy}, geometry.Point{X: cx + dx, Y: cy + dy}, sw, col)
+	}
+	p.FillEllipse(geometry.Point{X: cx, Y: cy}, 1.3, 1.3, col)
 }
 
 func paintMascotLegs(p gui.Painter, cx, hipY, sz float32, legCol graphics.Color, running bool, runStep int) {

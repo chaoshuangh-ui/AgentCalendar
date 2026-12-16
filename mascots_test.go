@@ -107,3 +107,24 @@ func TestLiveDetectAgentActivity(t *testing.T) {
 		act.At[agentTeamo].Format("2006-01-02 15:04:05"), act.isRunning(agentTeamo, now),
 	)
 }
+
+func TestClassifyWeather(t *testing.T) {
+	cases := []struct {
+		wt   weatherData
+		want weatherKind
+	}{
+		{weatherData{Available: false, Code: 71}, weatherNone},
+		{weatherData{Available: true, Code: 0}, weatherClear},
+		{weatherData{Available: true, Code: 2}, weatherCloudy},
+		{weatherData{Available: true, Code: 45}, weatherFog},
+		{weatherData{Available: true, Code: 61}, weatherRain},
+		{weatherData{Available: true, Code: 73}, weatherSnow},
+		{weatherData{Available: true, Code: 85}, weatherSnow},
+		{weatherData{Available: true, Code: 95}, weatherStorm},
+	}
+	for _, tc := range cases {
+		if got := classifyWeather(tc.wt); got != tc.want {
+			t.Errorf("classifyWeather(%+v) = %v, want %v", tc.wt, got, tc.want)
+		}
+	}
+}

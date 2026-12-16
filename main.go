@@ -127,11 +127,8 @@ func main() {
 						x = sw - int(winW*shrink*model.zoom*float32(dpi)/96) - 24
 					}
 				}
-				targetH := winH
-				if model.mini {
-					targetH = miniH
-				}
-				zw, zh := int(winW*model.zoom+0.5), int(targetH*model.zoom+0.5)
+				dw, dh := model.designSize()
+				zw, zh := int(dw*model.zoom+0.5), int(dh*model.zoom+0.5)
 				if model.winX >= 0 && model.winY >= 0 {
 					x, y = model.winX, model.winY
 					// Clamp saved position to visible virtual screen so unplugging a

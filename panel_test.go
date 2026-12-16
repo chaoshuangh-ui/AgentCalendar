@@ -25,8 +25,9 @@ func TestPanelLayoutFitsInsideCard(t *testing.T) {
 	if twoTop <= emptyTop {
 		t.Errorf("todo card should shift down when deadlines grow: empty=%.0f two=%.0f", emptyTop, twoTop)
 	}
-	if miniExpandX+11 > winW || miniLockX >= miniExpandX {
-		t.Errorf("mini bar controls out of bounds: lock=%.0f expand=%.0f winW=%.0f", miniLockX, miniExpandX, winW)
+	if miniExpandX+12 > miniW || miniLockX >= miniExpandX || miniAgentX+miniAgentW >= miniLockX-10 {
+		t.Errorf("mini bar controls out of bounds: agent=%.0f..%.0f lock=%.0f expand=%.0f miniW=%.0f",
+			miniAgentX, miniAgentX+miniAgentW, miniLockX, miniExpandX, miniW)
 	}
 }
 
