@@ -38,7 +38,7 @@ const (
 
 	// The scrollable content region sits between the fixed header and the
 	// fixed "add task" input at the bottom.
-	panelContentTop    float32 = 100
+	panelContentTop    float32 = 94
 	panelContentBottom float32 = 468
 	panelViewH         float32 = panelContentBottom - panelContentTop
 	panelScrollStep    float32 = 40
@@ -435,7 +435,7 @@ func panelSection(p gui.Painter, label string, y float32, right string) {
 }
 
 func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
-	panelSection(p, "WEATHER", 100, wt.City)
+	panelSection(p, "WEATHER", 94, wt.City)
 	p.FillRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, graphics.RGBA(255, 255, 255, 164))
 	p.DrawRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
