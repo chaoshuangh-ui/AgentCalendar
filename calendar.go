@@ -19,7 +19,7 @@ import (
 // ---- layout constants (DIP) ----
 const (
 	winW, winH   float32 = 400, 520
-	miniW, miniH float32 = 468, 78
+	miniW, miniH float32 = 416, 78
 	cardX, cardY float32 = 0, 0
 	cardW, cardH float32 = winW, winH
 	contentX     float32 = 28
@@ -50,11 +50,11 @@ const (
 	zoomLabelW                   float32 = 24
 	zoomLabelH                   float32 = 12
 
-	// Mini pill bar button positions (in spacious 468x78 design space).
-	miniAgentX, miniAgentY   float32 = 298, 13
-	miniAgentW, miniAgentH   float32 = 102, 52
-	miniLockX, miniLockY     float32 = 418, 39
-	miniExpandX, miniExpandY float32 = 446, 39
+	// Mini pill bar button positions (in compact-wide 416x78 design space).
+	miniAgentX, miniAgentY   float32 = 258, 13
+	miniAgentW, miniAgentH   float32 = 98, 52
+	miniLockX, miniLockY     float32 = 372, 39
+	miniExpandX, miniExpandY float32 = 398, 39
 
 	// Popup geometry. The taller popup fits the day summary plus a quota
 	// section for all three services.
@@ -862,27 +862,27 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	// Subtle amber-gold breathing aura behind the status dot in mini mode.
 	auraR := float32(7.5 + 4*phase)
 	auraA := byte(math.Round(34 + 68*phase))
-	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, auraR, auraR, graphics.RGBA(255, 194, 82, auraA))
-	p.FillEllipse(geometry.Point{X: 22, Y: miniH / 2}, 5, 5, dotCol)
+	p.FillEllipse(geometry.Point{X: 18, Y: miniH / 2}, auraR, auraR, graphics.RGBA(255, 194, 82, auraA))
+	p.FillEllipse(geometry.Point{X: 18, Y: miniH / 2}, 5, 5, dotCol)
 
 	// Live clock.
-	text(p, time.Now().Format("15:04"), 38, 20, 68, 38, 22,
+	text(p, time.Now().Format("15:04"), 31, 20, 64, 38, 21.5,
 		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
 
 	// Today's work time + goal progress bar.
-	text(p, formatDuration(sec), 112, 17, 82, 24, 14,
+	text(p, formatDuration(sec), 99, 17, 74, 24, 13.5,
 		typography.FontWeightSemibold, graphics.RGB(214, 220, 236), typography.TextAlignBegin)
-	p.FillRoundRect(geometry.Rect(112, 48, 74, 5), 2.5, graphics.RGBA(44, 50, 66, 255))
+	p.FillRoundRect(geometry.Rect(99, 48, 66, 5), 2.5, graphics.RGBA(44, 50, 66, 255))
 	if goalSec > 0 && sec > 0 {
 		frac := float32(sec) / float32(goalSec)
 		if frac > 1 {
 			frac = 1
 		}
-		fw := 74 * frac
+		fw := 66 * frac
 		if fw < 5 {
 			fw = 5
 		}
-		p.FillRoundRect(geometry.Rect(112, 48, fw, 5), 2.5, dotCol)
+		p.FillRoundRect(geometry.Rect(99, 48, fw, 5), 2.5, dotCol)
 	}
 
 	// Open middle zone: ambient weather icon (snowflakes, raindrops, sun, clouds)
@@ -892,7 +892,7 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		dls := m.panel.deadlines()
 		if len(dls) > 0 {
 			hasDDL = true
-			paintWeatherBadge(p, 194, 16, 36, 46, wt, phase)
+			paintWeatherBadge(p, 172, 16, 30, 46, wt, phase)
 			now := time.Now()
 			pick := dls[0]
 			for _, it := range dls {
@@ -923,15 +923,15 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 					tag = itoa(days) + "d"
 				}
 			}
-			p.FillRoundRect(geometry.Rect(230, 22, 62, 34), 13, bg)
-			text(p, pick.Title+"·"+tag, 234, 22, 54, 34, 10,
+			p.FillRoundRect(geometry.Rect(202, 22, 52, 34), 12, bg)
+			text(p, pick.Title+"·"+tag, 205, 22, 46, 34, 9.5,
 				typography.FontWeightSemibold, fg, typography.TextAlignCenter)
 		}
 	}
 	if !hasDDL && wt.Available {
-		paintWeatherBadge(p, 202, 16, 40, 46, wt, phase)
+		paintWeatherBadge(p, 176, 16, 34, 46, wt, phase)
 		tempStr := itoa(int(math.Round(wt.Temp))) + "°"
-		text(p, tempStr, 244, 24, 48, 30, 15.5,
+		text(p, tempStr, 212, 24, 42, 30, 15.5,
 			typography.FontWeightSemibold, graphics.RGB(194, 208, 232), typography.TextAlignBegin)
 	}
 
@@ -951,17 +951,17 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, pillBg)
 	p.DrawRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, 1.1, agentAccentColor(activeAgent))
 
-	paintAgentMascot(p, activeAgent, miniAgentX+23, miniAgentY+27, 34, isRunning, mascotRunStep(now), wk)
+	paintAgentMascot(p, activeAgent, miniAgentX+22, miniAgentY+27, 34, isRunning, mascotRunStep(now), wk)
 
 	valCol := quotaColor(qs.Remaining)
 	if !qs.Available {
 		valCol = graphics.RGB(140, 150, 172)
 	}
-	text(p, qs.ValueText, miniAgentX+42, miniAgentY+8, 54, 22, 13.5,
+	text(p, qs.ValueText, miniAgentX+40, miniAgentY+8, 52, 22, 13.5,
 		typography.FontWeightBold, valCol, typography.TextAlignEnd)
 
 	// Mini remaining quota bar right under the precise number.
-	barX, barY, barW, barH := miniAgentX+44, miniAgentY+37, float32(51), float32(5)
+	barX, barY, barW, barH := miniAgentX+42, miniAgentY+37, float32(49), float32(5)
 	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2.5, graphics.RGBA(48, 55, 72, 255))
 	if qs.Available && qs.Remaining > 0 {
 		fw := barW * float32(qs.Remaining)
