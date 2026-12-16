@@ -21,10 +21,9 @@ const (
 	agentAnti  = "Antigravity"
 	agentTeamo = "TeamoRouter"
 
-	codexRootDir          = `C:\Users\32517\.codex`
 	antiConversationsRoot = `C:\Users\32517\.gemini\antigravity\conversations`
 	activeDetectCacheTTL  = 5 * time.Second
-	activeRunningWindow   = 5 * time.Minute
+	activeRunningWindow   = 90 * time.Second
 	mascotRunStepMs       = 150 // ~6.7 steps/s smooth chibi run cycle
 )
 
@@ -154,14 +153,9 @@ func detectAgentActivity(now time.Time) agentActivity {
 	activeAgentMu.Unlock()
 
 	// Codex appends to the original session date folder when resuming an old
-	// thread, so walk all session JSONL files and also check its live WALs.
+	// thread, so walk all session JSONL files. Avoid state_*.sqlite-wal which
+	// the desktop app touches in the background even when no task is running.
 	codexAt := latestModTimeWalk(codexSessionsRoot, ".jsonl")
-	if t := latestFileModTime(
-		filepath.Join(codexRootDir, "thread_history_1.sqlite-wal"),
-		filepath.Join(codexRootDir, "state_5.sqlite-wal"),
-	); t.After(codexAt) {
-		codexAt = t
-	}
 
 	// Only watch real Antigravity conversation writes (skip noisy background telemetry).
 	antiAt := latestModTimeInDir(antiConversationsRoot)
