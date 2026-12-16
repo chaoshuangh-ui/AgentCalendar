@@ -260,24 +260,24 @@ func dashHitTest(w *calendarWidget, dp geometry.Point) int {
 
 func (w *calendarWidget) paintDashHeader(p gui.Painter) {
 	m := w.model
-	p.FillEllipse(geometry.Point{X: contentX + 3, Y: 30}, 3, 3, graphics.RGB(246, 184, 72))
+	p.FillEllipse(geometry.Point{X: contentX + 3, Y: 30}, 3, 3, graphics.RGB(37, 112, 232))
 	text(p, "AGENTCALENDAR", contentX+12, 20, 92, 20, 8,
-		typography.FontWeightSemibold, graphics.RGB(126, 135, 155), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(74, 96, 134), typography.TextAlignBegin)
 	w.paintTabs(p)
 	text(p, "TOKEN ANALYTICS", contentX, 44, 280, 32, 21,
-		typography.FontWeightSemibold, graphics.RGB(242, 244, 248), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 	if m.refreshing {
 		text(p, "刷新中...", 250, 48, 122, 18, 8,
-			typography.FontWeightMedium, graphics.RGB(168, 150, 255), typography.TextAlignEnd)
+			typography.FontWeightMedium, graphics.RGB(37, 112, 232), typography.TextAlignEnd)
 	} else if !m.lastRefresh.IsZero() {
 		text(p, "更新 "+m.lastRefresh.Format("15:04:05"), 250, 48, 122, 18, 8,
-			typography.FontWeightRegular, graphics.RGB(110, 120, 142), typography.TextAlignEnd)
+			typography.FontWeightRegular, graphics.RGB(116, 134, 164), typography.TextAlignEnd)
 	}
 	w.paintMiniButton(p)
 	w.paintRefresh(p)
 	w.paintLock(p)
 	w.paintZoomControls(p)
-	p.DrawLine(geometry.Point{X: contentX, Y: 90}, geometry.Point{X: 372, Y: 90}, 1, graphics.RGBA(54, 60, 78, 255))
+	p.DrawLine(geometry.Point{X: contentX, Y: 90}, geometry.Point{X: 372, Y: 90}, 1, graphics.RGBA(210, 224, 244, 255))
 }
 
 func (w *calendarWidget) paintDashboard(p gui.Painter) {
@@ -285,24 +285,24 @@ func (w *calendarWidget) paintDashboard(p gui.Painter) {
 	d := buildDashData(m.data, m.dashRange)
 	w.dashBars = w.dashBars[:0]
 
-	// Clickable date range is the only filter left in the top bar; the API key
-	// box and the four metric cards were removed to give the quota strip room.
-	rangeBg := graphics.RGB(30, 35, 47)
+	// Clickable date range is the only filter left in the top bar.
+	rangeBg := graphics.RGBA(234, 242, 254, 220)
 	if w.hover == hitDashRange {
-		rangeBg = graphics.RGB(46, 53, 71)
+		rangeBg = graphics.RGBA(214, 230, 252, 240)
 	}
 	p.FillRoundRect(geometry.Rect(dashRangeX, dashRangeY, dashRangeW, dashRangeH), 8, rangeBg)
+	p.DrawRoundRect(geometry.Rect(dashRangeX, dashRangeY, dashRangeW, dashRangeH), 8, 1, graphics.RGBA(198, 216, 242, 220))
 	text(p, dashFormatLabel(m.dashRange), dashRangeX+10, dashRangeY, dashRangeW-20, dashRangeH, 10,
-		typography.FontWeightMedium, graphics.RGB(214, 222, 238), typography.TextAlignBegin)
+		typography.FontWeightMedium, graphics.RGB(32, 52, 86), typography.TextAlignBegin)
 	text(p, "‹  ›", dashRangeX+dashRangeW-40, dashRangeY, 30, dashRangeH, 12,
-		typography.FontWeightSemibold, graphics.RGB(139, 124, 255), typography.TextAlignCenter)
+		typography.FontWeightSemibold, graphics.RGB(37, 112, 232), typography.TextAlignCenter)
 
 	// Chart heading and legend. Bars are split by service; model families are
 	// available in the click tooltip.
 	text(p, "TOKEN 用量", dashLeft, dashTitleY, 170, 18, 13,
-		typography.FontWeightBold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
+		typography.FontWeightBold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 	text(p, "按服务拆分的每日 token 用量", dashLeft, dashSubtitleY, 180, 14, 8,
-		typography.FontWeightRegular, graphics.RGB(126, 136, 158), typography.TextAlignBegin)
+		typography.FontWeightRegular, graphics.RGB(108, 126, 156), typography.TextAlignBegin)
 	w.paintDashLegend(p, d)
 
 	w.paintDashChart(p, d)
@@ -310,8 +310,6 @@ func (w *calendarWidget) paintDashboard(p gui.Painter) {
 }
 
 func (w *calendarWidget) paintDashLegend(p gui.Painter, d dashData) {
-	// Two rows: the long service names need more than 60px each, so packing
-	// three into one line made TeamoRouter and Codex run together.
 	for i, s := range d.Services {
 		if i >= 3 {
 			break
@@ -320,14 +318,14 @@ func (w *calendarWidget) paintDashLegend(p gui.Painter, d dashData) {
 		y := dashTitleY + float32(i/2)*18
 		p.FillRect(geometry.Rect(x, y+5, 7, 7), s.Color)
 		text(p, s.Name, x+11, y, 66, 16, 7.5,
-			typography.FontWeightMedium, graphics.RGB(166, 176, 196), typography.TextAlignBegin)
+			typography.FontWeightMedium, graphics.RGB(68, 86, 118), typography.TextAlignBegin)
 	}
 }
 
 func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 	px, py, pw, ph := dashChartX, dashChartY, dashChartW, dashChartH
-	p.FillRoundRect(geometry.Rect(px, py, pw, ph), 10, graphics.RGBA(12, 14, 20, 162))
-	p.DrawRoundRect(geometry.Rect(px, py, pw, ph), 10, 1, graphics.RGB(52, 60, 80))
+	p.FillRoundRect(geometry.Rect(px, py, pw, ph), 10, graphics.RGBA(244, 248, 255, 192))
+	p.DrawRoundRect(geometry.Rect(px, py, pw, ph), 10, 1, graphics.RGBA(198, 216, 242, 230))
 
 	left := px + dashPlotLeftPad
 	right := px + pw - dashPlotRightPad
@@ -336,20 +334,20 @@ func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 	plotW := right - left
 	plotH := bottom - top
 
-	// Subtle dot grid and guide lines tuned for the near-black background.
+	// Subtle dot grid and guide lines tuned for the white-blue surface.
 	for gy := top; gy <= bottom; gy += 10 {
 		for gx := left; gx <= right; gx += 10 {
-			p.FillRect(geometry.Rect(gx, gy, 1.2, 1.2), graphics.RGB(48, 55, 72))
+			p.FillRect(geometry.Rect(gx, gy, 1.2, 1.2), graphics.RGB(198, 214, 238))
 		}
 	}
 
 	// Y ticks: 0, 25%, 50%, 75%, 100% of the chosen ceiling.
 	for i := 0; i <= 4; i++ {
 		y := bottom - plotH*float32(i)/4
-		p.DrawLine(geometry.Point{X: left, Y: y}, geometry.Point{X: right, Y: y}, 1, graphics.RGB(44, 51, 68))
+		p.DrawLine(geometry.Point{X: left, Y: y}, geometry.Point{X: right, Y: y}, 1, graphics.RGB(214, 226, 244))
 		label := dashAxisLabel(int64(float64(d.YMax) * float64(i) / 4))
 		text(p, label, px+2, y-6, dashPlotLeftPad-5, 12, 7.5,
-			typography.FontWeightRegular, graphics.RGB(146, 156, 178), typography.TextAlignEnd)
+			typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignEnd)
 	}
 
 	n := len(d.Days)
@@ -376,7 +374,7 @@ func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 
 		if w.hover == hitDashBarMin+i {
 			p.FillRect(geometry.Rect(colX, top, colWpx, plotH),
-				graphics.RGB(30, 36, 50))
+				graphics.RGBA(212, 229, 252, 180))
 		}
 		if day.Total <= 0 || d.YMax <= 0 {
 			continue
@@ -462,7 +460,7 @@ func (w *calendarWidget) paintDashChart(p gui.Painter, d dashData) {
 		}
 		cx := left + colW*(float32(i)+0.5)
 		text(p, label, cx-colW/2, bottom+3, colW, 13, 7.5,
-			typography.FontWeightRegular, graphics.RGB(146, 156, 178), typography.TextAlignCenter)
+			typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignCenter)
 	}
 
 	w.paintDashTooltip(p, d)
@@ -531,12 +529,12 @@ func (w *calendarWidget) paintDashTooltip(p gui.Painter, d dashData) {
 		py = dashChartY + dashChartH - 6 - th
 	}
 
-	p.FillRoundRect(geometry.Rect(px, py, tw, th), 7, graphics.RGB(24, 28, 38))
-	p.DrawRoundRect(geometry.Rect(px, py, tw, th), 7, 1, graphics.RGB(86, 96, 120))
+	p.FillRoundRect(geometry.Rect(px, py, tw, th), 7, graphics.RGBA(255, 255, 255, 248))
+	p.DrawRoundRect(geometry.Rect(px, py, tw, th), 7, 1, graphics.RGB(72, 140, 240))
 	text(p, day.Key, px+9, py+5, tw-18, 13, 9,
-		typography.FontWeightSemibold, graphics.RGB(232, 238, 248), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(42, 64, 102), typography.TextAlignBegin)
 	text(p, "总计 "+formatTokens(day.Total), px+9, py+19, tw-18, 13, 9,
-		typography.FontWeightBold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
+		typography.FontWeightBold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	// Service split first, then the model families behind those tokens.
 	row := py + 34
@@ -547,25 +545,25 @@ func (w *calendarWidget) paintDashTooltip(p gui.Painter, d dashData) {
 		}
 		p.FillRect(geometry.Rect(px+10, row+3, 6, 6), dashServiceColors[name])
 		text(p, name, px+21, row, 74, 12, 8,
-			typography.FontWeightRegular, graphics.RGB(186, 196, 214), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(68, 86, 118), typography.TextAlignBegin)
 		text(p, formatTokens(u.Total()), px+96, row, tw-104, 12, 8,
-			typography.FontWeightMedium, graphics.RGB(232, 238, 248), typography.TextAlignEnd)
+			typography.FontWeightMedium, graphics.RGB(20, 34, 62), typography.TextAlignEnd)
 		row += 13
 	}
 
 	row += 5
 	p.DrawLine(geometry.Point{X: px + 9, Y: row}, geometry.Point{X: px + tw - 9, Y: row},
-		1, graphics.RGB(64, 72, 92))
+		1, graphics.RGB(214, 226, 244))
 	row += 4
 	text(p, "模型", px+9, row, tw-18, 12, 8,
-		typography.FontWeightMedium, graphics.RGB(146, 156, 178), typography.TextAlignBegin)
+		typography.FontWeightMedium, graphics.RGB(108, 126, 156), typography.TextAlignBegin)
 	row += 14
 	for _, pr := range pairs {
 		p.FillRect(geometry.Rect(px+10, row+3, 6, 6), dashModelColors[pr.name])
 		text(p, pr.name, px+21, row, 64, 12, 8,
-			typography.FontWeightRegular, graphics.RGB(186, 196, 214), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(68, 86, 118), typography.TextAlignBegin)
 		text(p, formatTokens(pr.v), px+88, row, tw-96, 12, 8,
-			typography.FontWeightMedium, graphics.RGB(232, 238, 248), typography.TextAlignEnd)
+			typography.FontWeightMedium, graphics.RGB(20, 34, 62), typography.TextAlignEnd)
 		row += 13
 	}
 }

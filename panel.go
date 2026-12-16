@@ -300,25 +300,24 @@ func (w *calendarWidget) paintPanel(p gui.Painter) {
 }
 
 func (w *calendarWidget) paintPanelHeader(p gui.Painter) {
-	p.FillEllipse(geometry.Point{X: contentX + 3, Y: 30}, 3, 3, graphics.RGB(246, 184, 72))
+	p.FillEllipse(geometry.Point{X: contentX + 3, Y: 30}, 3, 3, graphics.RGB(37, 112, 232))
 	text(p, "DESK", contentX+12, 20, 80, 20, 8,
-		typography.FontWeightSemibold, graphics.RGB(126, 135, 155), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(74, 96, 134), typography.TextAlignBegin)
 
 	now := time.Now()
 	dateLabel := itoa(int(now.Month())) + "月" + itoa(now.Day()) + "日  周" + shortWeekday(now)
 	text(p, dateLabel, contentX, 44, 280, 32, 21,
-		typography.FontWeightSemibold, graphics.RGB(242, 244, 248), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	w.paintTabs(p)
 	w.paintMiniButton(p)
 	w.paintRefresh(p)
 	w.paintLock(p)
 	w.paintZoomControls(p)
-	p.DrawLine(geometry.Point{X: contentX, Y: 90}, geometry.Point{X: 372, Y: 90}, 1, graphics.RGBA(54, 60, 78, 255))
+	p.DrawLine(geometry.Point{X: contentX, Y: 90}, geometry.Point{X: 372, Y: 90}, 1, graphics.RGBA(210, 224, 244, 255))
 }
 
-// paintTabs draws the page switcher. Short English labels keep the header
-// compact; the tabs are shared by both pages so they are always discoverable.
+// paintTabs draws the page switcher.
 func (w *calendarWidget) paintTabs(p gui.Painter) {
 	m := w.model
 	for _, b := range []struct {
@@ -330,13 +329,13 @@ func (w *calendarWidget) paintTabs(p gui.Painter) {
 		{tabPanelX, "PNL", 1},
 	} {
 		active := m.page == b.page
-		bg := graphics.RGBA(38, 43, 57, 255)
-		fg := graphics.RGB(150, 160, 182)
+		bg := graphics.RGBA(230, 239, 252, 255)
+		fg := graphics.RGB(64, 86, 126)
 		if active {
-			bg = graphics.RGBA(96, 78, 176, 255)
-			fg = graphics.RGB(245, 242, 255)
+			bg = graphics.RGBA(37, 112, 232, 255)
+			fg = graphics.RGB(255, 255, 255)
 		} else if (b.page == 0 && w.hover == hitTabCal) || (b.page == 1 && w.hover == hitTabPanel) {
-			bg = graphics.RGBA(56, 62, 82, 255)
+			bg = graphics.RGBA(206, 224, 250, 255)
 		}
 		p.FillRoundRect(geometry.Rect(b.x, tabY, tabW, tabH), 8, bg)
 		text(p, b.label, b.x, tabY, tabW, tabH, 10,
@@ -345,20 +344,19 @@ func (w *calendarWidget) paintTabs(p gui.Painter) {
 }
 
 // paintLock is the shared lock toggle, also used by the calendar header.
-// Body and shackle are laid out symmetrically around the circle centre.
 func (w *calendarWidget) paintLock(p gui.Painter) {
 	m := w.model
-	lockBg := graphics.RGBA(38, 43, 57, 255)
+	lockBg := graphics.RGBA(230, 239, 252, 255)
 	if w.hover == hitLock {
-		lockBg = graphics.RGBA(56, 62, 82, 255)
+		lockBg = graphics.RGBA(206, 224, 250, 255)
 	}
 	if m.locked {
-		lockBg = graphics.RGBA(78, 60, 120, 255)
+		lockBg = graphics.RGBA(37, 112, 232, 255)
 	}
 	p.FillEllipse(geometry.Point{X: lockX, Y: lockY}, lockR, lockR, lockBg)
-	lockCol := graphics.RGB(160, 168, 186)
+	lockCol := graphics.RGB(64, 88, 132)
 	if m.locked {
-		lockCol = graphics.RGB(226, 216, 255)
+		lockCol = graphics.RGB(255, 255, 255)
 	}
 	sw := float32(1.6)
 	if m.locked {
@@ -372,24 +370,22 @@ func (w *calendarWidget) paintLock(p gui.Painter) {
 	p.FillRoundRect(geometry.Rect(lockX-5, lockY-2, 10, 8), 2, lockCol)
 }
 
-// paintRefresh draws the shared manual-refresh button. While a reload is in
-// flight the icon turns purple, giving immediate feedback without a modal or
-// a focus-stealing progress window.
+// paintRefresh draws the shared manual-refresh button.
 func (w *calendarWidget) paintRefresh(p gui.Painter) {
 	m := w.model
 	active := w.hover == hitRefresh || m.refreshing
-	bg := graphics.RGBA(38, 43, 57, 255)
+	bg := graphics.RGBA(230, 239, 252, 255)
 	if active {
-		bg = graphics.RGBA(72, 78, 100, 255)
+		bg = graphics.RGBA(206, 224, 250, 255)
 	}
 	p.FillEllipse(geometry.Point{X: refreshX, Y: refreshY}, refreshR, refreshR, bg)
 
-	col := graphics.RGB(160, 168, 186)
+	col := graphics.RGB(64, 88, 132)
 	if active {
-		col = graphics.RGB(236, 240, 248)
+		col = graphics.RGB(28, 92, 212)
 	}
 	if m.refreshing {
-		col = graphics.RGB(168, 150, 255)
+		col = graphics.RGB(37, 112, 232)
 	}
 
 	// Circular arrow drawn as short strokes (280° arc with a top gap) plus an
@@ -431,41 +427,40 @@ func (w *calendarWidget) paintRefresh(p gui.Painter) {
 
 func panelSection(p gui.Painter, label string, y float32, right string) {
 	text(p, label, contentX, y, 200, 14, 9,
-		typography.FontWeightSemibold, graphics.RGB(139, 124, 255), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(37, 112, 232), typography.TextAlignBegin)
 	if right != "" {
 		text(p, right, 200, y, 172, 14, 9,
-			typography.FontWeightRegular, graphics.RGB(120, 130, 150), typography.TextAlignEnd)
+			typography.FontWeightRegular, graphics.RGB(88, 108, 142), typography.TextAlignEnd)
 	}
 }
 
 func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
 	panelSection(p, "WEATHER", 100, wt.City)
-	p.FillRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, graphics.RGBA(24, 28, 39, 168))
+	p.FillRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, graphics.RGBA(255, 255, 255, 198))
+	p.DrawRoundRect(geometry.Rect(weatherCardX, weatherCardY, weatherCardW, weatherCardH), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
 	if !wt.Available {
 		text(p, "天气获取中...", weatherCardX+16, weatherCardY, weatherCardW-32, weatherCardH, 13,
-			typography.FontWeightRegular, graphics.RGB(120, 130, 150), typography.TextAlignCenter)
+			typography.FontWeightRegular, graphics.RGB(108, 126, 156), typography.TextAlignCenter)
 		return
 	}
 
-	// Show the live clock, not the time the HTTP request happened. The panel
-	// repaints every second, so this stays current between weather refreshes.
+	// Show the live clock, not the time the HTTP request happened.
 	text(p, time.Now().Format("15:04"), weatherCardX+16, weatherCardY+10, 150, 40, 29,
-		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	cond := wt.Desc
 	if wt.Temp != 0 {
 		cond += "  " + fmtFloat1(wt.Temp) + "°C"
 	}
 	text(p, cond, weatherCardX+168, weatherCardY+8, weatherCardW-184, 24, 14,
-		typography.FontWeightSemibold, graphics.RGB(214, 220, 236), typography.TextAlignEnd)
+		typography.FontWeightSemibold, graphics.RGB(32, 56, 94), typography.TextAlignEnd)
 	text(p, "湿度 "+itoa(wt.Humidity)+"%", weatherCardX+168, weatherCardY+36, weatherCardW-184, 20, 11,
-		typography.FontWeightRegular, graphics.RGB(150, 160, 182), typography.TextAlignEnd)
+		typography.FontWeightRegular, graphics.RGB(94, 114, 146), typography.TextAlignEnd)
 }
 
 // paintWork shows today's total, goal progress bar, sedentary reminder pill,
-// and a 7-day line chart. The plotted points are cached so hover hit-testing
-// and the tooltip use identical coordinates.
+// and a 7-day line chart.
 func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int64, idle bool) {
 	goalSec := w.model.panel.workGoalSec()
 	goalH := float64(goalSec) / 3600.0
@@ -483,12 +478,13 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 	}
 	panelSection(p, "WORK TIME", 188, goalLabel)
 
-	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(24, 28, 39, 168))
+	p.FillRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, graphics.RGBA(255, 255, 255, 198))
+	p.DrawRoundRect(geometry.Rect(workCardX, workCardY, workCardW, workCardH), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
 	text(p, "今日工作", workCardX+16, workCardY+6, 120, 16, 9,
-		typography.FontWeightRegular, graphics.RGB(120, 130, 150), typography.TextAlignBegin)
+		typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
 	text(p, formatDuration(sec), workCardX+16, workCardY+19, 200, 34, 24,
-		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	sedSec := int64(0)
 	if w.model.tracker != nil {
@@ -496,19 +492,19 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 	}
 	running := !idle
 	sedentary := running && sedSec >= sedentaryWarnSec
-	pillBg := graphics.RGBA(40, 92, 72, 255)
-	pillFg := graphics.RGB(150, 226, 190)
+	pillBg := graphics.RGBA(224, 246, 236, 255)
+	pillFg := graphics.RGB(22, 132, 86)
 	pillLabel := "计时中"
 	if !running {
-		pillBg = graphics.RGBA(92, 68, 40, 255)
-		pillFg = graphics.RGB(232, 194, 140)
+		pillBg = graphics.RGBA(252, 240, 222, 255)
+		pillFg = graphics.RGB(184, 112, 26)
 		pillLabel = "已暂停"
 	} else if sedentary {
-		pillBg = graphics.RGBA(116, 60, 40, 255)
+		pillBg = graphics.RGBA(254, 234, 222, 255)
 		if w.hover == hitWorkPill {
-			pillBg = graphics.RGBA(136, 74, 50, 255)
+			pillBg = graphics.RGBA(252, 220, 202, 255)
 		}
-		pillFg = graphics.RGB(255, 204, 158)
+		pillFg = graphics.RGB(206, 86, 32)
 		pillLabel = fmt.Sprintf("久坐 %dm", sedSec/60)
 	}
 	p.FillRoundRect(geometry.Rect(workCardX+workCardW-104, workCardY+20, 88, 24), 12, pillBg)
@@ -517,7 +513,7 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 
 	// Daily goal progress bar.
 	barX, barY, barW, barH := workCardX+16, workCardY+56, workCardW-32, float32(4)
-	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2, graphics.RGBA(44, 50, 66, 255))
+	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2, graphics.RGBA(218, 230, 248, 255))
 	frac := float32(0)
 	if goalSec > 0 {
 		frac = float32(sec) / float32(goalSec)
@@ -530,15 +526,15 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 		if fillW < 4 {
 			fillW = 4
 		}
-		barCol := graphics.RGB(139, 124, 255)
+		barCol := graphics.RGB(37, 112, 232)
 		if sec >= goalSec {
-			barCol = graphics.RGB(82, 206, 152)
+			barCol = graphics.RGB(28, 166, 112)
 		}
 		p.FillRoundRect(geometry.Rect(barX, barY, fillW, barH), 2, barCol)
 	}
 
 	text(p, "近 7 天 · 小时", workCardX+16, workCardY+68, 200, 14, 9,
-		typography.FontWeightRegular, graphics.RGB(120, 130, 150), typography.TextAlignBegin)
+		typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
 
 	chartLeft := workCardX + 22
 	chartRight := workCardX + workCardW - 22
@@ -547,7 +543,7 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 
 	for gi := 0; gi < 3; gi++ {
 		gy := chartTop + float32(gi)*(chartBottom-chartTop)/2
-		p.DrawLine(geometry.Point{X: chartLeft, Y: gy}, geometry.Point{X: chartRight, Y: gy}, 1, graphics.RGBA(46, 52, 68, 255))
+		p.DrawLine(geometry.Point{X: chartLeft, Y: gy}, geometry.Point{X: chartRight, Y: gy}, 1, graphics.RGBA(214, 226, 244, 255))
 	}
 
 	now := time.Now()
@@ -575,20 +571,20 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 		w.workPoints[i] = geometry.Point{X: x, Y: y}
 	}
 
-	lineCol := graphics.RGB(139, 124, 255)
+	lineCol := graphics.RGB(37, 112, 232)
 	for i := 0; i < workPointCount-1; i++ {
 		p.DrawLine(w.workPoints[i], w.workPoints[i+1], 2, lineCol)
 	}
 	for i := 0; i < workPointCount; i++ {
 		r := float32(3)
-		dotCol := graphics.RGB(139, 124, 255)
+		dotCol := graphics.RGB(37, 112, 232)
 		if i == workPointCount-1 {
 			r = 4
-			dotCol = graphics.RGB(226, 216, 255)
+			dotCol = graphics.RGB(18, 82, 202)
 		}
 		if w.hover == hitWorkPoint+i {
 			r += 2
-			dotCol = graphics.RGB(255, 255, 255)
+			dotCol = graphics.RGB(16, 42, 98)
 		}
 		p.FillEllipse(w.workPoints[i], r, r, dotCol)
 	}
@@ -597,7 +593,7 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 		d := now.AddDate(0, 0, i-6)
 		x := chartLeft + span*float32(i)/6 - 10
 		text(p, shortWeekday(d), x, chartBottom+1, 20, 14, 9,
-			typography.FontWeightRegular, colorRGB(i == workPointCount-1, 180, 170, 255, 110, 120, 142), typography.TextAlignCenter)
+			typography.FontWeightRegular, colorRGB(i == workPointCount-1, 37, 112, 232, 108, 126, 156), typography.TextAlignCenter)
 	}
 }
 
@@ -670,46 +666,45 @@ func (w *calendarWidget) paintWorkTooltip(p gui.Painter) {
 	}
 
 	box := geometry.Rect(bx, by, tipW, bh)
-	p.FillRoundRect(box, tipCorner, graphics.RGBA(14, 17, 24, 255))
-	p.DrawRoundRect(box, tipCorner, 1, graphics.RGB(139, 124, 255))
+	p.FillRoundRect(box, tipCorner, graphics.RGBA(255, 255, 255, 248))
+	p.DrawRoundRect(box, tipCorner, 1, graphics.RGB(64, 140, 242))
 
 	text(p, dateLabel, bx+tipPad, by+tipPad, tipW-2*tipPad, titleH, 9,
-		typography.FontWeightRegular, graphics.RGB(150, 160, 182), typography.TextAlignBegin)
+		typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
 	text(p, totalLabel, bx+tipPad, by+tipPad+titleH, tipW-2*tipPad, totalH, 12,
-		typography.FontWeightSemibold, graphics.RGB(240, 238, 255), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	rowY := by + tipPad + titleH + totalH
 	if len(rowsData) == 0 {
 		text(p, "暂无工作时长", bx+tipPad, rowY, tipW-2*tipPad, rowH, 9,
-			typography.FontWeightRegular, graphics.RGB(110, 120, 142), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(116, 134, 164), typography.TextAlignBegin)
 		return
 	}
 	for _, r := range rowsData {
 		label := fmt.Sprintf("%02d:00-%02d:00", r.idx*bucketHours, (r.idx+1)*bucketHours)
 		text(p, label, bx+tipPad, rowY, 110, rowH, 9,
-			typography.FontWeightRegular, graphics.RGB(150, 160, 182), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(88, 108, 142), typography.TextAlignBegin)
 		text(p, formatDuration(r.sec), bx+122, rowY, tipW-132, rowH, 10,
-			typography.FontWeightSemibold, graphics.RGB(226, 216, 255), typography.TextAlignEnd)
+			typography.FontWeightSemibold, graphics.RGB(28, 92, 212), typography.TextAlignEnd)
 		rowY += rowH
 	}
 }
 
-// paintScrollControls draws a slim right-edge rail and thumb. It is a passive
-// position indicator only: the mouse wheel performs the actual scrolling.
+// paintScrollControls draws a slim right-edge rail and thumb.
 func (w *calendarWidget) paintScrollControls(p gui.Painter) {
 	rail := w.scrollThumbRect()
 	if rail.Width <= 0 {
 		return
 	}
 	p.FillRoundRect(geometry.Rect(scrollBarX-scrollTrackW/2, panelContentTop, scrollTrackW, panelViewH), 2,
-		graphics.RGBA(48, 54, 70, 255))
-	p.FillRoundRect(rail, 4, graphics.RGB(104, 96, 142))
+		graphics.RGBA(218, 230, 248, 255))
+	p.FillRoundRect(rail, 4, graphics.RGB(112, 156, 230))
 }
 
 func (w *calendarWidget) paintDeadlines(p gui.Painter) {
-	addCol := graphics.RGB(130, 140, 166)
+	addCol := graphics.RGB(82, 112, 164)
 	if w.hover == hitDeadlineAdd {
-		addCol = graphics.RGB(210, 204, 255)
+		addCol = graphics.RGB(28, 92, 212)
 	}
 	panelSection(p, "DEADLINES", deadlineSectionY, "")
 	text(p, "+ 添加", 316, deadlineSectionY, 56, 14, 9,
@@ -717,11 +712,12 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 
 	items := w.model.panel.deadlines()
 	h := deadlineCardHeight(items)
-	p.FillRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, graphics.RGBA(24, 28, 39, 168))
+	p.FillRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, graphics.RGBA(255, 255, 255, 198))
+	p.DrawRoundRect(geometry.Rect(deadlineCardX, deadlineCardY, deadlineCardW, h), 14, 1, graphics.RGBA(198, 216, 242, 230))
 
 	if len(items) == 0 {
 		text(p, "暂无倒计时 · 点击右上角 + 添加", deadlineCardX+14, deadlineCardY, deadlineCardW-28, h, 10.5,
-			typography.FontWeightRegular, graphics.RGB(110, 120, 142), typography.TextAlignCenter)
+			typography.FontWeightRegular, graphics.RGB(116, 134, 164), typography.TextAlignCenter)
 		return
 	}
 
@@ -732,22 +728,22 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 
 		days, ok := deadlineDaysLeft(it.Date, now)
 		badgeText := it.Date
-		badgeBg := graphics.RGBA(54, 48, 96, 255)
-		badgeFg := graphics.RGB(196, 188, 255)
+		badgeBg := graphics.RGBA(230, 240, 255, 255)
+		badgeFg := graphics.RGB(32, 98, 214)
 		if ok {
 			switch {
 			case days < 0:
 				badgeText = fmt.Sprintf("超%dd", -days)
-				badgeBg = graphics.RGBA(86, 44, 52, 255)
-				badgeFg = graphics.RGB(236, 156, 166)
+				badgeBg = graphics.RGBA(254, 232, 234, 255)
+				badgeFg = graphics.RGB(196, 52, 66)
 			case days == 0:
 				badgeText = "今天"
-				badgeBg = graphics.RGBA(126, 64, 44, 255)
-				badgeFg = graphics.RGB(255, 212, 168)
+				badgeBg = graphics.RGBA(255, 238, 222, 255)
+				badgeFg = graphics.RGB(204, 92, 28)
 			case days <= 7:
 				badgeText = fmt.Sprintf("%dd", days)
-				badgeBg = graphics.RGBA(104, 68, 38, 255)
-				badgeFg = graphics.RGB(246, 198, 138)
+				badgeBg = graphics.RGBA(255, 244, 224, 255)
+				badgeFg = graphics.RGB(186, 112, 22)
 			default:
 				badgeText = fmt.Sprintf("%dd", days)
 			}
@@ -756,7 +752,7 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 		// Accent dot + title
 		p.FillEllipse(geometry.Point{X: deadlineCardX + 16, Y: cy}, 3, 3, badgeFg)
 		text(p, it.Title, deadlineCardX+26, rowY, 218, deadlineRowH, 11,
-			typography.FontWeightRegular, graphics.RGB(228, 233, 244), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(26, 42, 74), typography.TextAlignBegin)
 
 		// Countdown pill
 		p.FillRoundRect(geometry.Rect(284, cy-9, 54, 18), 9, badgeBg)
@@ -764,13 +760,15 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 			typography.FontWeightSemibold, badgeFg, typography.TextAlignCenter)
 
 		// Delete circle
-		delBg := graphics.RGBA(44, 50, 66, 255)
+		delBg := graphics.RGBA(232, 240, 252, 255)
+		delFg := graphics.RGB(94, 114, 146)
 		if w.hover == hitDeadlineDel+i {
-			delBg = graphics.RGBA(120, 58, 66, 255)
+			delBg = graphics.RGBA(248, 214, 218, 255)
+			delFg = graphics.RGB(196, 52, 66)
 		}
 		p.FillEllipse(geometry.Point{X: deadlineDelX, Y: cy}, 8, 8, delBg)
 		text(p, "×", deadlineDelX-8, cy-8, 16, 16, 12,
-			typography.FontWeightRegular, graphics.RGB(210, 216, 230), typography.TextAlignCenter)
+			typography.FontWeightRegular, delFg, typography.TextAlignCenter)
 	}
 }
 
@@ -784,11 +782,12 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 	items := w.model.panel.todayTodos(today)
 	rows := computeTodoRows(items, cardTop)
 	h := todoCardHeightFromRows(rows)
-	p.FillRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, graphics.RGBA(24, 28, 39, 168))
+	p.FillRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, graphics.RGBA(255, 255, 255, 198))
+	p.DrawRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
 	if len(items) == 0 {
 		text(p, "还没有任务，点击下面添加", todoCardX+16, cardTop+24, todoCardW-32, h-48, 12,
-			typography.FontWeightRegular, graphics.RGB(110, 120, 142), typography.TextAlignCenter)
+			typography.FontWeightRegular, graphics.RGB(116, 134, 164), typography.TextAlignCenter)
 	}
 
 	for i, it := range items {
@@ -796,43 +795,46 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 		rowTop := rows.tops[i]
 		rowH := rows.heights[i]
 
-		boxBg := graphics.RGBA(44, 50, 66, 255)
-		boxEdge := graphics.RGB(110, 120, 142)
+		boxBg := graphics.RGBA(240, 246, 255, 255)
+		boxEdge := graphics.RGB(132, 162, 208)
 		if it.Done {
-			boxBg = graphics.RGBA(96, 78, 176, 255)
-			boxEdge = graphics.RGB(180, 170, 255)
+			boxBg = graphics.RGBA(37, 112, 232, 255)
+			boxEdge = graphics.RGB(37, 112, 232)
 		} else if w.hover == hitTodoToggle+i {
-			boxBg = graphics.RGBA(60, 66, 88, 255)
+			boxBg = graphics.RGBA(218, 233, 254, 255)
 		}
 		p.FillEllipse(geometry.Point{X: todoCheckX, Y: cy}, 8, 8, boxBg)
 		p.DrawEllipse(geometry.Point{X: todoCheckX, Y: cy}, 8, 8, 1, boxEdge)
 		if it.Done {
-			p.DrawLine(geometry.Point{X: todoCheckX - 3, Y: cy}, geometry.Point{X: todoCheckX - 1, Y: cy + 3}, 1.8, graphics.RGB(245, 242, 255))
-			p.DrawLine(geometry.Point{X: todoCheckX - 1, Y: cy + 3}, geometry.Point{X: todoCheckX + 4, Y: cy - 3}, 1.8, graphics.RGB(245, 242, 255))
+			p.DrawLine(geometry.Point{X: todoCheckX - 3, Y: cy}, geometry.Point{X: todoCheckX - 1, Y: cy + 3}, 1.8, graphics.RGB(255, 255, 255))
+			p.DrawLine(geometry.Point{X: todoCheckX - 1, Y: cy + 3}, geometry.Point{X: todoCheckX + 4, Y: cy - 3}, 1.8, graphics.RGB(255, 255, 255))
 		}
 
-		fg := graphics.RGB(228, 233, 244)
+		fg := graphics.RGB(26, 42, 74)
 		if it.Done {
-			fg = graphics.RGB(120, 130, 150)
+			fg = graphics.RGB(134, 150, 178)
 		}
 		textWrapped(p, it.Text, todoCheckX+18, rowTop, todoTextW, rowH, todoTextSize,
 			typography.FontWeightRegular, fg, typography.TextAlignBegin)
 
-		delBg := graphics.RGBA(44, 50, 66, 255)
+		delBg := graphics.RGBA(232, 240, 252, 255)
+		delFg := graphics.RGB(94, 114, 146)
 		if w.hover == hitTodoDel+i {
-			delBg = graphics.RGBA(120, 58, 66, 255)
+			delBg = graphics.RGBA(248, 214, 218, 255)
+			delFg = graphics.RGB(196, 52, 66)
 		}
 		p.FillEllipse(geometry.Point{X: todoDelX, Y: cy}, 9, 9, delBg)
 		text(p, "×", todoDelX-9, cy-9, 18, 18, 14,
-			typography.FontWeightRegular, graphics.RGB(210, 216, 230), typography.TextAlignCenter)
+			typography.FontWeightRegular, delFg, typography.TextAlignCenter)
 	}
 }
 
 func (w *calendarWidget) paintTodoInput(p gui.Painter) {
-	inputBg := graphics.RGBA(34, 39, 52, 255)
-	inputEdge := graphics.RGB(70, 76, 98)
+	inputBg := graphics.RGBA(238, 245, 255, 240)
+	inputEdge := graphics.RGB(186, 208, 240)
 	if w.hover == hitTodoInput {
-		inputBg = graphics.RGBA(44, 50, 66, 255)
+		inputBg = graphics.RGBA(224, 237, 254, 255)
+		inputEdge = graphics.RGB(112, 162, 236)
 	}
 	p.FillRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH), 8, inputBg)
 	p.DrawRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH), 8, 1, inputEdge)
@@ -844,7 +846,7 @@ func (w *calendarWidget) paintTodoInput(p gui.Painter) {
 		}
 	}
 	text(p, hint, todoInputX+12, todoInputY, todoInputW-24, todoInputH, 11,
-		typography.FontWeightRegular, colorRGB(w.todoInputActive, 236, 240, 248, 120, 130, 150), typography.TextAlignBegin)
+		typography.FontWeightRegular, colorRGB(w.todoInputActive, 20, 34, 62, 92, 114, 150), typography.TextAlignBegin)
 }
 
 // beginTodoInput opens the standalone, activatable input window. A separate

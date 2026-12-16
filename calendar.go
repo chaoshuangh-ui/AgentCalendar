@@ -791,9 +791,9 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 	// rounded outline, so the window is cut into a rounded rectangle: the
 	// four corners are arc-shaped and transparent, the edges stay opaque.
 	card := geometry.Rect(cardX, cardY, cardW, cardH)
-	p.FillRoundRect(card, 22, graphics.RGBA(19, 22, 30, 255))
+	p.FillRoundRect(card, 22, graphics.RGBA(248, 251, 255, 255))
 	w.bgLogo.paint(p, phase)
-	p.DrawRoundRect(card, 22, 1.2, breathBorderColor(phase))
+	p.DrawRoundRect(card, 22, 1.3, breathBorderColor(phase))
 
 	if m.page == 1 {
 		if m.tracker != nil {
@@ -804,7 +804,7 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 
 	if m.data == nil {
 		text(p, "LOADING TOKEN DATA...", contentX, 230, 320, 40, 14,
-			typography.FontWeightMedium, graphics.RGB(150, 158, 176), typography.TextAlignBegin)
+			typography.FontWeightMedium, graphics.RGB(92, 112, 146), typography.TextAlignBegin)
 		return
 	}
 
@@ -814,11 +814,11 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 
 // paintMiniButton draws the collapse-to-pill toggle in the widget header.
 func (w *calendarWidget) paintMiniButton(p gui.Painter) {
-	bg := graphics.RGBA(38, 43, 57, 255)
-	fg := graphics.RGB(160, 168, 186)
+	bg := graphics.RGBA(230, 239, 252, 255)
+	fg := graphics.RGB(58, 86, 134)
 	if w.hover == hitMini {
-		bg = graphics.RGBA(72, 78, 100, 255)
-		fg = graphics.RGB(236, 240, 248)
+		bg = graphics.RGBA(204, 222, 250, 255)
+		fg = graphics.RGB(28, 86, 198)
 	}
 	p.FillEllipse(geometry.Point{X: miniX, Y: miniY}, miniR, miniR, bg)
 	// Compact upward chevron indicating collapse into top pill bar.
@@ -826,15 +826,12 @@ func (w *calendarWidget) paintMiniButton(p gui.Painter) {
 	p.DrawLine(geometry.Point{X: miniX, Y: miniY - 2}, geometry.Point{X: miniX + 3.5, Y: miniY + 1.5}, 1.7, fg)
 }
 
-// paintMiniBar renders the collapsed 468x60 pill bar with generous breathing
-// room: live clock, today's work duration + goal bar, ambient weather icons
-// (and optional DDL), active AI mascot dressed for today's weather + precise
-// quota, lock, and expand button.
+// paintMiniBar renders the collapsed 416x78 white-blue pill bar.
 func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	m := w.model
 	pill := geometry.Rect(0, 0, miniW, miniH)
-	p.FillRoundRect(pill, 30, graphics.RGBA(19, 22, 30, 255))
-	p.DrawRoundRect(pill, 30, 1.3, breathBorderColor(phase))
+	p.FillRoundRect(pill, 30, graphics.RGBA(248, 251, 255, 255))
+	p.DrawRoundRect(pill, 30, 1.4, breathBorderColor(phase))
 
 	var wt weatherData
 	var sec int64
@@ -850,29 +847,29 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		goalSec = m.panel.workGoalSec()
 	}
 
-	// Status dot (left): mint when goal met, warm amber when sedentary, gray when paused.
-	dotCol := graphics.RGB(139, 124, 255)
+	// Status dot (left): emerald when goal met, warm orange when sedentary, slate when paused, cobalt blue normally.
+	dotCol := graphics.RGB(37, 112, 232)
 	if idle {
-		dotCol = graphics.RGB(150, 134, 108)
+		dotCol = graphics.RGB(148, 162, 186)
 	} else if sedSec >= sedentaryWarnSec {
-		dotCol = graphics.RGB(255, 178, 118)
+		dotCol = graphics.RGB(234, 118, 48)
 	} else if sec >= goalSec {
-		dotCol = graphics.RGB(82, 206, 152)
+		dotCol = graphics.RGB(28, 166, 112)
 	}
-	// Subtle amber-gold breathing aura behind the status dot in mini mode.
+	// Subtle sky-blue breathing aura behind the status dot in mini mode.
 	auraR := float32(7.5 + 4*phase)
-	auraA := byte(math.Round(34 + 68*phase))
-	p.FillEllipse(geometry.Point{X: 18, Y: miniH / 2}, auraR, auraR, graphics.RGBA(255, 194, 82, auraA))
+	auraA := byte(math.Round(30 + 62*phase))
+	p.FillEllipse(geometry.Point{X: 18, Y: miniH / 2}, auraR, auraR, graphics.RGBA(56, 138, 246, auraA))
 	p.FillEllipse(geometry.Point{X: 18, Y: miniH / 2}, 5, 5, dotCol)
 
 	// Live clock.
 	text(p, time.Now().Format("15:04"), 31, 20, 64, 38, 21.5,
-		typography.FontWeightSemibold, graphics.RGB(244, 246, 252), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	// Today's work time + goal progress bar.
 	text(p, formatDuration(sec), 99, 17, 74, 24, 13.5,
-		typography.FontWeightSemibold, graphics.RGB(214, 220, 236), typography.TextAlignBegin)
-	p.FillRoundRect(geometry.Rect(99, 48, 66, 5), 2.5, graphics.RGBA(44, 50, 66, 255))
+		typography.FontWeightSemibold, graphics.RGB(48, 68, 102), typography.TextAlignBegin)
+	p.FillRoundRect(geometry.Rect(99, 48, 66, 5), 2.5, graphics.RGBA(218, 230, 248, 255))
 	if goalSec > 0 && sec > 0 {
 		frac := float32(sec) / float32(goalSec)
 		if frac > 1 {
@@ -903,22 +900,22 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 			}
 			days, ok := deadlineDaysLeft(pick.Date, now)
 			tag := pick.Date
-			bg := graphics.RGBA(54, 48, 96, 255)
-			fg := graphics.RGB(196, 188, 255)
+			bg := graphics.RGBA(230, 240, 255, 255)
+			fg := graphics.RGB(32, 98, 214)
 			if ok {
 				switch {
 				case days < 0:
 					tag = "超" + itoa(-days) + "d"
-					bg = graphics.RGBA(86, 44, 52, 255)
-					fg = graphics.RGB(236, 156, 166)
+					bg = graphics.RGBA(254, 232, 234, 255)
+					fg = graphics.RGB(196, 52, 66)
 				case days == 0:
 					tag = "今天"
-					bg = graphics.RGBA(126, 64, 44, 255)
-					fg = graphics.RGB(255, 212, 168)
+					bg = graphics.RGBA(255, 238, 222, 255)
+					fg = graphics.RGB(204, 92, 28)
 				case days <= 7:
 					tag = itoa(days) + "d"
-					bg = graphics.RGBA(104, 68, 38, 255)
-					fg = graphics.RGB(246, 198, 138)
+					bg = graphics.RGBA(255, 244, 224, 255)
+					fg = graphics.RGB(186, 112, 22)
 				default:
 					tag = itoa(days) + "d"
 				}
@@ -932,7 +929,7 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		paintWeatherBadge(p, 176, 16, 34, 46, wt, phase)
 		tempStr := itoa(int(math.Round(wt.Temp))) + "°"
 		text(p, tempStr, 212, 24, 42, 30, 15.5,
-			typography.FontWeightSemibold, graphics.RGB(194, 208, 232), typography.TextAlignBegin)
+			typography.FontWeightSemibold, graphics.RGB(44, 72, 116), typography.TextAlignBegin)
 	}
 
 	// Active AI cartoon mascot (running + dressed for today's weather) + precise quota.
@@ -944,25 +941,25 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	}
 	isRunning := !idle && act.isRunning(activeAgent, now)
 	qs := summarizeAgentQuota(activeAgent, m.data)
-	pillBg := graphics.RGBA(28, 33, 46, 235)
+	pillBg := graphics.RGBA(255, 255, 255, 235)
 	if w.hover == hitMiniAgent {
-		pillBg = graphics.RGBA(40, 47, 66, 245)
+		pillBg = graphics.RGBA(236, 244, 255, 250)
 	}
 	p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, pillBg)
-	p.DrawRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, 1.1, agentAccentColor(activeAgent))
+	p.DrawRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, 1.2, agentAccentColor(activeAgent))
 
 	paintAgentMascot(p, activeAgent, miniAgentX+22, miniAgentY+27, 34, isRunning, mascotRunStep(now), wk)
 
 	valCol := quotaColor(qs.Remaining)
 	if !qs.Available {
-		valCol = graphics.RGB(140, 150, 172)
+		valCol = graphics.RGB(122, 138, 166)
 	}
 	text(p, qs.ValueText, miniAgentX+40, miniAgentY+8, 52, 22, 13.5,
 		typography.FontWeightBold, valCol, typography.TextAlignEnd)
 
 	// Mini remaining quota bar right under the precise number.
 	barX, barY, barW, barH := miniAgentX+42, miniAgentY+37, float32(49), float32(5)
-	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2.5, graphics.RGBA(48, 55, 72, 255))
+	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2.5, graphics.RGBA(218, 230, 248, 255))
 	if qs.Available && qs.Remaining > 0 {
 		fw := barW * float32(qs.Remaining)
 		if fw < 5 {
@@ -973,17 +970,17 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	}
 
 	// Mini lock button.
-	lockBg := graphics.RGBA(38, 43, 57, 255)
+	lockBg := graphics.RGBA(230, 239, 252, 255)
 	if w.hover == hitLock {
-		lockBg = graphics.RGBA(56, 62, 82, 255)
+		lockBg = graphics.RGBA(206, 224, 250, 255)
 	}
 	if m.locked {
-		lockBg = graphics.RGBA(78, 60, 120, 255)
+		lockBg = graphics.RGBA(37, 112, 232, 255)
 	}
 	p.FillEllipse(geometry.Point{X: miniLockX, Y: miniLockY}, 12, 12, lockBg)
-	lockCol := graphics.RGB(160, 168, 186)
+	lockCol := graphics.RGB(64, 88, 132)
 	if m.locked {
-		lockCol = graphics.RGB(226, 216, 255)
+		lockCol = graphics.RGB(255, 255, 255)
 	}
 	p.FillRoundRect(geometry.Rect(miniLockX-5, miniLockY-1, 10, 7.5), 2, lockCol)
 	p.DrawLine(geometry.Point{X: miniLockX - 3, Y: miniLockY - 1}, geometry.Point{X: miniLockX - 3, Y: miniLockY - 5.5}, 1.6, lockCol)
@@ -993,11 +990,11 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	}
 
 	// Expand button (downward chevron).
-	expBg := graphics.RGBA(54, 48, 96, 255)
-	expFg := graphics.RGB(214, 208, 255)
+	expBg := graphics.RGBA(218, 233, 254, 255)
+	expFg := graphics.RGB(32, 98, 214)
 	if w.hover == hitMini {
-		expBg = graphics.RGBA(96, 78, 176, 255)
-		expFg = graphics.RGB(248, 246, 255)
+		expBg = graphics.RGBA(37, 112, 232, 255)
+		expFg = graphics.RGB(255, 255, 255)
 	}
 	p.FillEllipse(geometry.Point{X: miniExpandX, Y: miniExpandY}, 13, 13, expBg)
 	p.DrawLine(geometry.Point{X: miniExpandX - 4.8, Y: miniExpandY - 1.8}, geometry.Point{X: miniExpandX, Y: miniExpandY + 3}, 2.0, expFg)
@@ -1076,21 +1073,21 @@ func (w *calendarWidget) paintZoomControls(p gui.Painter) {
 		{zoomOutX, hitZoomOut, true},
 		{zoomInX, hitZoomIn, false},
 	} {
-		bg := graphics.RGBA(38, 43, 57, 255)
+		bg := graphics.RGBA(230, 239, 252, 255)
 		if w.hover == b.hit {
-			bg = graphics.RGBA(56, 62, 82, 255)
+			bg = graphics.RGBA(204, 222, 250, 255)
 		}
 		p.FillEllipse(geometry.Point{X: b.x, Y: zoomY}, zoomR, zoomR, bg)
-		stroke := graphics.RGB(200, 206, 220)
+		stroke := graphics.RGB(58, 86, 134)
 		p.DrawLine(geometry.Point{X: b.x - 4, Y: zoomY}, geometry.Point{X: b.x + 4, Y: zoomY}, 2, stroke)
 		if !b.minus {
 			p.DrawLine(geometry.Point{X: b.x, Y: zoomY - 4}, geometry.Point{X: b.x, Y: zoomY + 4}, 2, stroke)
 		}
 	}
 	label := itoa(int(math.Round(float64(w.model.zoom)*100))) + "%"
-	col := graphics.RGB(126, 135, 155)
+	col := graphics.RGB(84, 104, 138)
 	if w.hover == hitZoomReset {
-		col = graphics.RGB(236, 240, 248)
+		col = graphics.RGB(28, 92, 212)
 	}
 	text(p, label, zoomLabelX, zoomLabelY, zoomLabelW, zoomLabelH, 9,
 		typography.FontWeightSemibold, col, typography.TextAlignCenter)

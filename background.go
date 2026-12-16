@@ -23,8 +23,8 @@ const (
 	breathTickInterval = 120 * time.Millisecond
 	breathFrameSteps   = 12
 	bgLogoTargetW      = 320
-	bgLogoAlphaMin     = 0.14
-	bgLogoAlphaMax     = 0.46
+	bgLogoAlphaMin     = 0.09
+	bgLogoAlphaMax     = 0.28
 )
 
 var (
@@ -38,12 +38,12 @@ func breathPhase(now time.Time) float64 {
 	return 0.5 - 0.5*math.Cos(2*math.Pi*ms/float64(breathPeriod.Milliseconds()))
 }
 
-// breathBorderColor gently pulses the outer card outline in warm amber gold.
+// breathBorderColor gently pulses the outer card outline in crisp sky/cobalt blue.
 func breathBorderColor(phase float64) graphics.Color {
 	lerp := func(a, b byte) byte {
 		return byte(math.Round(float64(a) + (float64(b)-float64(a))*phase))
 	}
-	return graphics.RGBA(lerp(82, 246), lerp(68, 184), lerp(46, 72), 255)
+	return graphics.RGBA(lerp(196, 56), lerp(214, 134), lerp(240, 246), 255)
 }
 
 func loadBaseLogo() *image.NRGBA {
@@ -100,11 +100,11 @@ func loadBaseLogo() *image.NRGBA {
 				} else if a > 1 {
 					a = 1
 				}
-				// Tint the white emblem into luminous amber gold.
+				// Tint the white emblem into luminous Rhodes cobalt blue.
 				dst.SetNRGBA(x, y, color.NRGBA{
-					R: 255,
-					G: 198,
-					B: 92,
+					R: 38,
+					G: 118,
+					B: 232,
 					A: byte(math.Round(a * 255)),
 				})
 			}
@@ -165,12 +165,12 @@ func (r *bgLogoRenderer) ensure(p gui.Painter) {
 func (r *bgLogoRenderer) paint(p gui.Painter, phase float64) {
 	r.ensure(p)
 
-	// Warm amber-gold ambient breathing halo behind the emblem.
+	// Soft ice-blue ambient breathing halo behind the blue emblem on white.
 	cx, cy := winW/2, float32(292)
-	outerA := byte(math.Round(12 + 30*phase))
-	innerA := byte(math.Round(18 + 42*phase))
-	p.FillEllipse(geometry.Point{X: cx, Y: cy}, 166, 156, graphics.RGBA(214, 140, 38, outerA))
-	p.FillEllipse(geometry.Point{X: cx, Y: cy}, 106, 100, graphics.RGBA(255, 196, 86, innerA))
+	outerA := byte(math.Round(10 + 22*phase))
+	innerA := byte(math.Round(14 + 30*phase))
+	p.FillEllipse(geometry.Point{X: cx, Y: cy}, 166, 156, graphics.RGBA(86, 158, 250, outerA))
+	p.FillEllipse(geometry.Point{X: cx, Y: cy}, 106, 100, graphics.RGBA(46, 128, 246, innerA))
 
 	if len(r.frames) == 0 {
 		return

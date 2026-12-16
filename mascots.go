@@ -360,23 +360,23 @@ func paintMascotWeatherGear(p gui.Painter, cx, headCY, sz float32, wk weatherKin
 		p.DrawRoundRect(geometry.Rect(cx+sz*0.04, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, 0.9, rimCol)
 		p.DrawLine(geometry.Point{X: cx - sz*0.04, Y: ey - sz*0.01}, geometry.Point{X: cx + sz*0.04, Y: ey - sz*0.01}, 1.0, rimCol)
 	case weatherCloudy:
-		// Soft little cloud floating just above the head.
+		// Soft sky-slate cloud floating just above the head (clear on white).
 		cy := headCY - sz*0.39
-		cCol := graphics.RGBA(224, 232, 248, 225)
+		cCol := graphics.RGBA(116, 152, 206, 235)
 		p.FillEllipse(geometry.Point{X: cx - sz*0.12, Y: cy}, sz*0.11, sz*0.08, cCol)
 		p.FillEllipse(geometry.Point{X: cx + sz*0.02, Y: cy - sz*0.04}, sz*0.13, sz*0.10, cCol)
 		p.FillEllipse(geometry.Point{X: cx + sz*0.15, Y: cy}, sz*0.10, sz*0.08, cCol)
 	case weatherFog:
-		// Soft silver-blue mist wisps floating near the base.
+		// Soft steel-blue mist wisps floating near the base.
 		fy := headCY + sz*0.20
-		mist := graphics.RGBA(198, 212, 236, 195)
+		mist := graphics.RGBA(112, 140, 184, 210)
 		p.DrawLine(geometry.Point{X: cx - sz*0.32, Y: fy}, geometry.Point{X: cx + sz*0.26, Y: fy}, 1.3, mist)
-		p.DrawLine(geometry.Point{X: cx - sz*0.22, Y: fy + sz*0.09}, geometry.Point{X: cx + sz*0.32, Y: fy + sz*0.09}, 1.1, graphics.RGBA(198, 212, 236, 145))
+		p.DrawLine(geometry.Point{X: cx - sz*0.22, Y: fy + sz*0.09}, geometry.Point{X: cx + sz*0.32, Y: fy + sz*0.09}, 1.1, graphics.RGBA(112, 140, 184, 155))
 	}
 }
 
 // paintWeatherBadge draws ambient weather icons (snowflakes, raindrops, sun,
-// clouds, fog waves, storm) in the mini pill bar's open space.
+// clouds, fog waves, storm) tuned for crisp contrast on the white-blue bar.
 func paintWeatherBadge(p gui.Painter, x, y, w, h float32, wt weatherData, phase float64) {
 	wk := classifyWeather(wt)
 	if wk == weatherNone {
@@ -392,30 +392,30 @@ func paintWeatherBadge(p gui.Painter, x, y, w, h float32, wt weatherData, phase 
 
 	switch wk {
 	case weatherSnow:
-		paintSnowflake(p, cx, cy+drift*0.6, 8.0*scale, graphics.RGBA(218, 238, 255, 240))
-		paintSnowflake(p, cx+11*scale, cy-9*scale-drift*0.5, 4.0*scale, graphics.RGBA(186, 220, 255, 175))
+		paintSnowflake(p, cx, cy+drift*0.6, 8.0*scale, graphics.RGBA(46, 134, 236, 240))
+		paintSnowflake(p, cx+11*scale, cy-9*scale-drift*0.5, 4.0*scale, graphics.RGBA(92, 162, 244, 190))
 	case weatherRain:
-		cCol := graphics.RGBA(174, 196, 226, 230)
+		cCol := graphics.RGBA(114, 148, 198, 235)
 		p.FillEllipse(geometry.Point{X: cx - 5*scale, Y: cy - 3.5*scale}, 5.5*scale, 4.5*scale, cCol)
 		p.FillEllipse(geometry.Point{X: cx + 2*scale, Y: cy - 6*scale}, 6.8*scale, 5.4*scale, cCol)
 		p.FillEllipse(geometry.Point{X: cx + 8*scale, Y: cy - 3.5*scale}, 5*scale, 4.2*scale, cCol)
-		dropCol := graphics.RGBA(112, 192, 255, 230)
+		dropCol := graphics.RGBA(38, 122, 236, 240)
 		for i := 0; i < 3; i++ {
 			dx := cx - 5*scale + float32(i)*5.5*scale
 			dy := cy + 3*scale + float32(math.Mod(float64(i)*2.5+phase*5, 5))*scale
 			p.DrawLine(geometry.Point{X: dx, Y: dy}, geometry.Point{X: dx - 1.8*scale, Y: dy + 4.8*scale}, 1.5, dropCol)
 		}
 	case weatherStorm:
-		cCol := graphics.RGBA(146, 158, 196, 235)
+		cCol := graphics.RGBA(92, 112, 162, 240)
 		p.FillEllipse(geometry.Point{X: cx - 5*scale, Y: cy - 3.5*scale}, 5.5*scale, 4.5*scale, cCol)
 		p.FillEllipse(geometry.Point{X: cx + 2*scale, Y: cy - 6*scale}, 6.8*scale, 5.4*scale, cCol)
 		p.FillEllipse(geometry.Point{X: cx + 8*scale, Y: cy - 3.5*scale}, 5*scale, 4.2*scale, cCol)
 		bolt := graphics.MoveTo(cx+2*scale, cy-1*scale).LineTo(cx-2.5*scale, cy+5.5*scale).LineTo(cx+2*scale, cy+5.5*scale).LineTo(cx-1.2*scale, cy+11*scale).Close()
-		p.FillPath(bolt, graphics.RGB(255, 212, 82))
+		p.FillPath(bolt, graphics.RGB(238, 168, 24))
 	case weatherClear:
-		sunCol := graphics.RGB(255, 204, 88)
+		sunCol := graphics.RGB(242, 168, 28)
 		p.FillEllipse(geometry.Point{X: cx, Y: cy}, 6.0*scale, 6.0*scale, sunCol)
-		rayCol := graphics.RGBA(255, 214, 118, byte(math.Round(155+90*phase)))
+		rayCol := graphics.RGBA(244, 178, 48, byte(math.Round(165+85*phase)))
 		for i := 0; i < 8; i++ {
 			ang := float64(i) * math.Pi / 4
 			r0, r1 := 8.2*scale, 11.2*scale
@@ -426,13 +426,13 @@ func paintWeatherBadge(p gui.Painter, x, y, w, h float32, wt weatherData, phase 
 			)
 		}
 	case weatherFog:
-		fCol := graphics.RGBA(186, 198, 222, 210)
+		fCol := graphics.RGBA(112, 140, 184, 220)
 		for i := -1; i <= 1; i++ {
 			fy := cy + float32(i)*5.2*scale
 			p.DrawLine(geometry.Point{X: cx - 9*scale + drift*0.4, Y: fy}, geometry.Point{X: cx + 9*scale + drift*0.4, Y: fy}, 1.7, fCol)
 		}
 	default: // weatherCloudy
-		cCol := graphics.RGBA(202, 214, 236, 230)
+		cCol := graphics.RGBA(116, 152, 206, 235)
 		p.FillEllipse(geometry.Point{X: cx - 6*scale, Y: cy + 1.2*scale}, 6.2*scale, 5.0*scale, cCol)
 		p.FillEllipse(geometry.Point{X: cx + 1*scale, Y: cy - 2.4*scale}, 7.6*scale, 6.2*scale, cCol)
 		p.FillEllipse(geometry.Point{X: cx + 8*scale, Y: cy + 1.2*scale}, 5.8*scale, 4.8*scale, cCol)
@@ -484,12 +484,12 @@ func paintMascotLegs(p gui.Painter, cx, hipY, sz float32, legCol graphics.Color,
 		p.DrawLine(geometry.Point{X: ox, Y: hipY}, geometry.Point{X: fx, Y: fy}, sw, legCol)
 	}
 
-	// Tiny trailing speed puffs behind the running feet.
-	puffCol := graphics.RGBA(255, 206, 112, 165)
+	// Tiny trailing sky-blue speed puffs behind the running feet.
+	puffCol := graphics.RGBA(62, 142, 246, 175)
 	px1 := cx - sz*0.42 - float32(runStep%2)*sz*0.06
 	py1 := hipY + legLen*0.65
 	p.FillEllipse(geometry.Point{X: px1, Y: py1}, sz*0.055, sz*0.04, puffCol)
-	p.FillEllipse(geometry.Point{X: px1 - sz*0.11, Y: py1 - sz*0.05}, sz*0.035, sz*0.03, graphics.RGBA(255, 206, 112, 105))
+	p.FillEllipse(geometry.Point{X: px1 - sz*0.11, Y: py1 - sz*0.05}, sz*0.035, sz*0.03, graphics.RGBA(62, 142, 246, 110))
 }
 
 func paintBrightEyes(p gui.Painter, cx, eyeY, sz float32, eyeCol graphics.Color) {

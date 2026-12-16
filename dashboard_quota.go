@@ -35,7 +35,7 @@ const (
 // dashQuotaBar draws a slim remaining-quota track using the same deep-teal →
 // yellow → red ramp as the old popup, so colour meaning stays consistent.
 func dashQuotaBar(p gui.Painter, x, y, w, h float32, remaining float64) {
-	p.FillRoundRect(geometry.Rect(x, y, w, h), h/2, graphics.RGB(46, 52, 68))
+	p.FillRoundRect(geometry.Rect(x, y, w, h), h/2, graphics.RGB(218, 230, 248))
 	f := clamp01(remaining)
 	if f <= 0 {
 		return
@@ -47,13 +47,13 @@ func dashQuotaBar(p gui.Painter, x, y, w, h float32, remaining float64) {
 // the snapshots already fetched by loadData, so no extra network calls.
 func (w *calendarWidget) paintDashQuota(p gui.Painter) {
 	r := geometry.Rect(dashQuotaX, dashQuotaY, dashQuotaW, dashQuotaH)
-	p.FillRoundRect(r, 10, graphics.RGBA(24, 29, 41, 168))
-	p.DrawRoundRect(r, 10, 1, graphics.RGB(48, 55, 73))
+	p.FillRoundRect(r, 10, graphics.RGBA(255, 255, 255, 198))
+	p.DrawRoundRect(r, 10, 1, graphics.RGBA(198, 216, 242, 230))
 
 	p.DrawLine(geometry.Point{X: dashQuotaX + 12, Y: dashQuotaSplitY},
-		geometry.Point{X: dashQuotaX + dashQuotaW - 12, Y: dashQuotaSplitY}, 1, graphics.RGB(48, 55, 73))
+		geometry.Point{X: dashQuotaX + dashQuotaW - 12, Y: dashQuotaSplitY}, 1, graphics.RGB(214, 226, 244))
 	p.DrawLine(geometry.Point{X: dashQuotaX + 180, Y: dashQuotaY + 10},
-		geometry.Point{X: dashQuotaX + 180, Y: dashQuotaSplitY - 10}, 1, graphics.RGB(48, 55, 73))
+		geometry.Point{X: dashQuotaX + 180, Y: dashQuotaSplitY - 10}, 1, graphics.RGB(214, 226, 244))
 
 	w.paintDashCodexQuota(p, dashQuotaX+10, 166)
 	w.paintDashTeamoQuota(p, dashQuotaX+190, 142)
@@ -70,7 +70,7 @@ func (w *calendarWidget) dashQuotaHeader(p gui.Painter, agent, textStr string, x
 	}
 	paintAgentMascot(p, agent, x+8, y+8, 17, running, mascotRunStep(now), classifyWeather(wt))
 	text(p, textStr, x+21, y, width-21, 16, dashFontHead,
-		typography.FontWeightSemibold, graphics.RGB(214, 222, 238), typography.TextAlignBegin)
+		typography.FontWeightSemibold, graphics.RGB(26, 46, 82), typography.TextAlignBegin)
 }
 
 func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
@@ -87,9 +87,9 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 			msg = c.Error
 		}
 		text(p, "STATUS", x, dashQuotaRowTop, 44, 16, dashFontLabel,
-			typography.FontWeightMedium, graphics.RGB(126, 136, 158), typography.TextAlignBegin)
+			typography.FontWeightMedium, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
 		text(p, msg, x, dashQuotaRowTop+dashQuotaStep, width, 16, dashFontBody,
-			typography.FontWeightRegular, graphics.RGB(180, 190, 210), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(64, 84, 118), typography.TextAlignBegin)
 		return
 	}
 
@@ -100,7 +100,7 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 		remaining := (100 - win.UsedPercent) / 100
 		col := quotaColor(remaining)
 		text(p, label, x, row, 44, 16, dashFontLabel,
-			typography.FontWeightMedium, graphics.RGB(126, 136, 158), typography.TextAlignBegin)
+			typography.FontWeightMedium, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
 		dashQuotaBar(p, x+46, row+6, width-88, 5, remaining)
 		text(p, itoa(int(math.Round(remaining*100)))+"%", x+width-38, row, 38, 16, dashFontValue,
 			typography.FontWeightSemibold, col, typography.TextAlignEnd)
@@ -129,7 +129,7 @@ func (w *calendarWidget) paintDashTeamoQuota(p gui.Painter, x, width float32) {
 	text(p, bal, x, dashQuotaRowTop, width-66, 22, dashFontAmount,
 		typography.FontWeightBold, moneyColor(bal), typography.TextAlignBegin)
 	text(p, "可用余额", x, dashQuotaRowTop+dashQuotaStep+5, width, 16, dashFontBody,
-		typography.FontWeightRegular, graphics.RGB(126, 136, 158), typography.TextAlignBegin)
+		typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
 
 	if q, ok := w.model.data.QuotaDays[w.model.data.TodayKey]; ok {
 		text(p, "今日 "+itoa(int(math.Round(q.Usage*100)))+"%", x+width-66, dashQuotaRowTop+1,
@@ -147,12 +147,12 @@ func (w *calendarWidget) paintDashAntiQuota(p gui.Painter, x, width float32) {
 			msg = a.Error
 		}
 		text(p, msg, x, dashQuotaRowBot, width, 16, dashFontBody,
-			typography.FontWeightRegular, graphics.RGB(180, 190, 210), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(64, 84, 118), typography.TextAlignBegin)
 		return
 	}
 	if len(a.Groups) == 0 {
 		text(p, "no groups", x, dashQuotaRowBot, width, 16, 8.5,
-			typography.FontWeightRegular, graphics.RGB(180, 190, 210), typography.TextAlignBegin)
+			typography.FontWeightRegular, graphics.RGB(64, 84, 118), typography.TextAlignBegin)
 		return
 	}
 
@@ -164,7 +164,7 @@ func (w *calendarWidget) paintDashAntiQuota(p gui.Painter, x, width float32) {
 		}
 		y := dashQuotaRowBot + float32(i)*dashQuotaStep
 		text(p, antiGroupName(g.Name), x, y, 82, 16, dashFontLabel,
-			typography.FontWeightMedium, graphics.RGB(126, 136, 158), typography.TextAlignBegin)
+			typography.FontWeightMedium, graphics.RGB(74, 96, 132), typography.TextAlignBegin)
 		fx := x + 86
 		for _, b := range g.Buckets {
 			if fx+72 > x+width {
