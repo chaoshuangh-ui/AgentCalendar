@@ -950,7 +950,7 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 
 	paintAgentMascot(p, activeAgent, miniAgentX+22, miniAgentY+27, 34, isRunning, mascotRunStep(now), wk)
 
-	valCol := quotaColor(qs.Remaining)
+	valCol := agentQuotaColor(activeAgent)
 	if !qs.Available {
 		valCol = graphics.RGB(122, 138, 166)
 	}
@@ -965,8 +965,7 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		if fw < 5 {
 			fw = 5
 		}
-		r, g, b, _ := quotaColor(qs.Remaining).RGBA()
-		p.FillRoundRect(geometry.Rect(barX, barY, fw, barH), 2.5, graphics.RGB(byte(r>>8), byte(g>>8), byte(b>>8)))
+		p.FillRoundRect(geometry.Rect(barX, barY, fw, barH), 2.5, agentQuotaColor(activeAgent))
 	}
 
 	// Mini lock button.

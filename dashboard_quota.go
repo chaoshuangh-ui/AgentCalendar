@@ -32,15 +32,15 @@ const (
 	dashFontAmount float32 = 15
 )
 
-// dashQuotaBar draws a slim remaining-quota track using the same deep-teal →
-// yellow → red ramp as the old popup, so colour meaning stays consistent.
-func dashQuotaBar(p gui.Painter, x, y, w, h float32, remaining float64) {
+// dashQuotaBar draws a slim remaining-quota track tinted with the service's
+// pixel-pet theme colour.
+func dashQuotaBar(p gui.Painter, x, y, w, h float32, remaining float64, fill graphics.Color) {
 	p.FillRoundRect(geometry.Rect(x, y, w, h), h/2, graphics.RGB(218, 230, 248))
 	f := clamp01(remaining)
 	if f <= 0 {
 		return
 	}
-	p.FillRoundRect(geometry.Rect(x, y, w*float32(f), h), h/2, graphics.ColorOf(quotaColor(f)))
+	p.FillRoundRect(geometry.Rect(x, y, w*float32(f), h), h/2, fill)
 }
 
 // paintDashQuota shows live Codex / TeamoRouter / Antigravity quota. It reuses
@@ -93,17 +93,17 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 		return
 	}
 
+	codexCol := agentQuotaColor(agentCodex)
 	window := func(label string, win *CodexWindow, row float32) {
 		if win == nil {
 			return
 		}
 		remaining := (100 - win.UsedPercent) / 100
-		col := quotaColor(remaining)
 		text(p, label, x, row, 44, 16, dashFontLabel,
 			typography.FontWeightMedium, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
-		dashQuotaBar(p, x+46, row+6, width-88, 5, remaining)
+		dashQuotaBar(p, x+46, row+6, width-88, 5, remaining, codexCol)
 		text(p, itoa(int(math.Round(remaining*100)))+"%", x+width-38, row, 38, 16, dashFontValue,
-			typography.FontWeightSemibold, col, typography.TextAlignEnd)
+			typography.FontWeightSemibold, codexCol, typography.TextAlignEnd)
 	}
 
 	row := dashQuotaRowTop
@@ -117,7 +117,7 @@ func (w *calendarWidget) paintDashCodexQuota(p gui.Painter, x, width float32) {
 	}
 	if c.Credits != "" && row+16 <= dashQuotaSplitY {
 		text(p, "CREDITS  "+c.Credits, x, row, width, 16, dashFontBody,
-			typography.FontWeightSemibold, moneyColor(c.Credits), typography.TextAlignBegin)
+			typography.FontWeightSemibold, codexCol, typography.TextAlignBegin)
 	}
 }
 
@@ -126,15 +126,16 @@ func (w *calendarWidget) paintDashTeamoQuota(p gui.Painter, x, width float32) {
 	bal := w.model.data.Balance
 	// The amount keeps its emphasised size, but its 22px box ends before the
 	// caption box starts, so the two baselines no longer collide.
+	teamoCol := agentQuotaColor(agentTeamo)
 	text(p, bal, x, dashQuotaRowTop, width-66, 22, dashFontAmount,
-		typography.FontWeightBold, moneyColor(bal), typography.TextAlignBegin)
+		typography.FontWeightBold, teamoCol, typography.TextAlignBegin)
 	text(p, "可用余额", x, dashQuotaRowTop+dashQuotaStep+5, width, 16, dashFontBody,
 		typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
 
 	if q, ok := w.model.data.QuotaDays[w.model.data.TodayKey]; ok {
 		text(p, "今日 "+itoa(int(math.Round(q.Usage*100)))+"%", x+width-66, dashQuotaRowTop+1,
 			66, 20, dashFontPct, typography.FontWeightSemibold,
-			quotaColor(1-q.Usage), typography.TextAlignEnd)
+			teamoCol, typography.TextAlignEnd)
 	}
 }
 
@@ -158,6 +159,7 @@ func (w *calendarWidget) paintDashAntiQuota(p gui.Painter, x, width float32) {
 
 	// Full-width rows: group name on the left, each quota window in its own
 	// generous slot so "WEEK 100%" never gets clipped.
+	antiCol := agentQuotaColor(agentAnti)
 	for i, g := range a.Groups {
 		if i >= dashAntiRows {
 			break
@@ -172,7 +174,7 @@ func (w *calendarWidget) paintDashAntiQuota(p gui.Painter, x, width float32) {
 			}
 			s := b.Label + " " + itoa(int(math.Round(b.Remaining*100))) + "%"
 			text(p, s, fx, y, 72, 16, dashFontValue,
-				typography.FontWeightSemibold, quotaColor(b.Remaining), typography.TextAlignBegin)
+				typography.FontWeightSemibold, antiCol, typography.TextAlignBegin)
 			fx += 72
 		}
 	}

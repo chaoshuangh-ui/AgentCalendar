@@ -274,6 +274,19 @@ func agentAccentColor(agent string) graphics.Color {
 	}
 }
 
+// agentQuotaColor returns the pet-matched quota colour for text and progress
+// bars, tuned for crisp legibility on the light white-blue surface.
+func agentQuotaColor(agent string) graphics.Color {
+	switch agent {
+	case agentCodex:
+		return graphics.RGB(92, 112, 174) // GPT Dragon steel-indigo
+	case agentAnti:
+		return graphics.RGB(122, 98, 198) // Gemini Cat deep lavender
+	default:
+		return graphics.RGB(210, 102, 66) // Claude Crab deep coral
+	}
+}
+
 // mascotRunStep returns a 0..3 frame index for the pixel pet running cycle.
 func mascotRunStep(now time.Time) int {
 	return int((now.UnixMilli() / mascotRunStepMs) % 4)
