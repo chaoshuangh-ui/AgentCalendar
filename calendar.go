@@ -51,10 +51,10 @@ const (
 	zoomLabelH                   float32 = 12
 
 	// Mini pill bar button positions (in 400x78 design space matching winW).
-	miniAgentX, miniAgentY   float32 = 216, 6
+	miniAgentX, miniAgentY   float32 = 206, 6
 	miniAgentW, miniAgentH   float32 = 132, 66
-	miniLockX, miniLockY     float32 = 362, 39
-	miniExpandX, miniExpandY float32 = 385, 39
+	miniLockX, miniLockY     float32 = 353, 39
+	miniExpandX, miniExpandY float32 = 380, 39
 
 	// Popup geometry. The taller popup fits the day summary plus a quota
 	// section for all three services.
@@ -857,29 +857,29 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		dotCol = graphics.RGB(28, 166, 112)
 	}
 	// Subtle sky-blue breathing aura behind the status dot in mini mode.
-	auraR := float32(7.5 + 4*phase)
+	auraR := float32(6.5 + 3.5*phase)
 	auraA := byte(math.Round(30 + 62*phase))
-	p.FillEllipse(geometry.Point{X: 15, Y: miniH / 2}, auraR, auraR, graphics.RGBA(56, 138, 246, auraA))
-	p.FillEllipse(geometry.Point{X: 15, Y: miniH / 2}, 5, 5, dotCol)
+	p.FillEllipse(geometry.Point{X: 13, Y: miniH / 2}, auraR, auraR, graphics.RGBA(56, 138, 246, auraA))
+	p.FillEllipse(geometry.Point{X: 13, Y: miniH / 2}, 4, 4, dotCol)
 
 	// Live clock.
-	text(p, time.Now().Format("15:04"), 26, 21, 58, 36, 19.5,
+	text(p, time.Now().Format("15:04"), 24, 23, 50, 32, 17.5,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	// Today's work time + goal progress bar.
-	text(p, formatDuration(sec), 88, 18, 62, 22, 12.5,
+	text(p, formatDuration(sec), 82, 19, 52, 20, 11.5,
 		typography.FontWeightSemibold, graphics.RGB(48, 68, 102), typography.TextAlignBegin)
-	p.FillRoundRect(geometry.Rect(88, 48, 56, 5), 2.5, graphics.RGBA(218, 230, 248, 255))
+	p.FillRoundRect(geometry.Rect(82, 47, 48, 5), 2.5, graphics.RGBA(218, 230, 248, 255))
 	if goalSec > 0 && sec > 0 {
 		frac := float32(sec) / float32(goalSec)
 		if frac > 1 {
 			frac = 1
 		}
-		fw := 56 * frac
+		fw := 48 * frac
 		if fw < 5 {
 			fw = 5
 		}
-		p.FillRoundRect(geometry.Rect(88, 48, fw, 5), 2.5, dotCol)
+		p.FillRoundRect(geometry.Rect(82, 47, fw, 5), 2.5, dotCol)
 	}
 
 	// Open middle zone: ambient weather icon (snowflakes, raindrops, sun, clouds)
@@ -889,7 +889,7 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		dls := m.panel.deadlines()
 		if len(dls) > 0 {
 			hasDDL = true
-			paintWeatherBadge(p, 147, 16, 26, 46, wt, phase)
+			paintWeatherBadge(p, 140, 20, 22, 38, wt, phase)
 			now := time.Now()
 			pick := dls[0]
 			for _, it := range dls {
@@ -920,15 +920,15 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 					tag = itoa(days) + "d"
 				}
 			}
-			p.FillRoundRect(geometry.Rect(175, 22, 44, 34), 12, bg)
-			text(p, pick.Title+"·"+tag, 177, 22, 40, 34, 9,
+			p.FillRoundRect(geometry.Rect(166, 23, 42, 32), 11, bg)
+			text(p, pick.Title+"·"+tag, 168, 23, 38, 32, 8.8,
 				typography.FontWeightSemibold, fg, typography.TextAlignCenter)
 		}
 	}
 	if !hasDDL && wt.Available {
-		paintWeatherBadge(p, 149, 16, 28, 46, wt, phase)
+		paintWeatherBadge(p, 142, 20, 24, 38, wt, phase)
 		tempStr := itoa(int(math.Round(wt.Temp))) + "°"
-		text(p, tempStr, 180, 25, 34, 28, 14.5,
+		text(p, tempStr, 171, 26, 30, 26, 13.5,
 			typography.FontWeightSemibold, graphics.RGB(44, 72, 116), typography.TextAlignBegin)
 	}
 
@@ -945,17 +945,17 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, graphics.RGBA(224, 238, 255, 165))
 	}
 
-	paintAgentMascot(p, activeAgent, 247, 41, 48, isRunning, mascotRunStep(now), wk)
+	paintAgentMascot(p, activeAgent, 234, 41, 46, isRunning, mascotRunStep(now), wk)
 
 	valCol := agentQuotaColor(activeAgent)
 	if !qs.Available {
 		valCol = graphics.RGB(122, 138, 166)
 	}
-	text(p, qs.ValueText, 287, 17, 57, 26, 15,
+	text(p, qs.ValueText, 273, 18, 58, 24, 14,
 		typography.FontWeightBold, valCol, typography.TextAlignEnd)
 
 	// Mini remaining quota bar aligned with the left work-goal bar baseline.
-	barX, barY, barW, barH := float32(289), float32(49), float32(55), float32(6)
+	barX, barY, barW, barH := float32(277), float32(47), float32(54), float32(5)
 	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2.5, graphics.RGBA(218, 230, 248, 255))
 	if qs.Available && qs.Remaining > 0 {
 		fw := barW * float32(qs.Remaining)
@@ -965,7 +965,7 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		p.FillRoundRect(geometry.Rect(barX, barY, fw, barH), 2.5, agentQuotaColor(activeAgent))
 	}
 
-	// Mini lock button.
+	// Mini lock button (radius 10, cleanly separated from expand button).
 	lockBg := graphics.RGBA(230, 239, 252, 255)
 	if w.hover == hitLock {
 		lockBg = graphics.RGBA(206, 224, 250, 255)
@@ -973,28 +973,28 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	if m.locked {
 		lockBg = graphics.RGBA(37, 112, 232, 255)
 	}
-	p.FillEllipse(geometry.Point{X: miniLockX, Y: miniLockY}, 12, 12, lockBg)
+	p.FillEllipse(geometry.Point{X: miniLockX, Y: miniLockY}, 10, 10, lockBg)
 	lockCol := graphics.RGB(64, 88, 132)
 	if m.locked {
 		lockCol = graphics.RGB(255, 255, 255)
 	}
-	p.FillRoundRect(geometry.Rect(miniLockX-5, miniLockY-1, 10, 7.5), 2, lockCol)
-	p.DrawLine(geometry.Point{X: miniLockX - 3, Y: miniLockY - 1}, geometry.Point{X: miniLockX - 3, Y: miniLockY - 5.5}, 1.6, lockCol)
-	p.DrawLine(geometry.Point{X: miniLockX - 3, Y: miniLockY - 5.5}, geometry.Point{X: miniLockX + 3, Y: miniLockY - 5.5}, 1.6, lockCol)
+	p.FillRoundRect(geometry.Rect(miniLockX-4.2, miniLockY-0.8, 8.4, 6.4), 1.8, lockCol)
+	p.DrawLine(geometry.Point{X: miniLockX - 2.5, Y: miniLockY - 0.8}, geometry.Point{X: miniLockX - 2.5, Y: miniLockY - 4.6}, 1.5, lockCol)
+	p.DrawLine(geometry.Point{X: miniLockX - 2.5, Y: miniLockY - 4.6}, geometry.Point{X: miniLockX + 2.5, Y: miniLockY - 4.6}, 1.5, lockCol)
 	if m.locked {
-		p.DrawLine(geometry.Point{X: miniLockX + 3, Y: miniLockY - 5.5}, geometry.Point{X: miniLockX + 3, Y: miniLockY - 1}, 1.6, lockCol)
+		p.DrawLine(geometry.Point{X: miniLockX + 2.5, Y: miniLockY - 4.6}, geometry.Point{X: miniLockX + 2.5, Y: miniLockY - 0.8}, 1.5, lockCol)
 	}
 
-	// Expand button (downward chevron).
+	// Expand button (radius 10, downward chevron).
 	expBg := graphics.RGBA(218, 233, 254, 255)
 	expFg := graphics.RGB(32, 98, 214)
 	if w.hover == hitMini {
 		expBg = graphics.RGBA(37, 112, 232, 255)
 		expFg = graphics.RGB(255, 255, 255)
 	}
-	p.FillEllipse(geometry.Point{X: miniExpandX, Y: miniExpandY}, 13, 13, expBg)
-	p.DrawLine(geometry.Point{X: miniExpandX - 4.8, Y: miniExpandY - 1.8}, geometry.Point{X: miniExpandX, Y: miniExpandY + 3}, 2.0, expFg)
-	p.DrawLine(geometry.Point{X: miniExpandX, Y: miniExpandY + 3}, geometry.Point{X: miniExpandX + 4.8, Y: miniExpandY - 1.8}, 2.0, expFg)
+	p.FillEllipse(geometry.Point{X: miniExpandX, Y: miniExpandY}, 10, 10, expBg)
+	p.DrawLine(geometry.Point{X: miniExpandX - 4.0, Y: miniExpandY - 1.5}, geometry.Point{X: miniExpandX, Y: miniExpandY + 2.5}, 1.8, expFg)
+	p.DrawLine(geometry.Point{X: miniExpandX, Y: miniExpandY + 2.5}, geometry.Point{X: miniExpandX + 4.0, Y: miniExpandY - 1.5}, 1.8, expFg)
 }
 
 func (w *calendarWidget) paintHeader(p gui.Painter) {
