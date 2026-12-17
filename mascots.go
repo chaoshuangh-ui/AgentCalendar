@@ -22,9 +22,10 @@ const (
 	agentTeamo = "TeamoRouter"
 
 	antiConversationsRoot = `C:\Users\32517\.gemini\antigravity\conversations`
+	antiAnnotationsRoot   = `C:\Users\32517\.gemini\antigravity\annotations`
 	activeDetectCacheTTL  = 5 * time.Second
 	activeRunningWindow   = 90 * time.Second
-	mascotRunStepMs       = 150 // ~6.7 steps/s smooth chibi run cycle
+	mascotRunStepMs       = 140 // ~7.1 steps/s lively pixel run cycle
 )
 
 var agentCycleOrder = []string{"", agentCodex, agentAnti, agentTeamo}
@@ -157,8 +158,11 @@ func detectAgentActivity(now time.Time) agentActivity {
 	// the desktop app touches in the background even when no task is running.
 	codexAt := latestModTimeWalk(codexSessionsRoot, ".jsonl")
 
-	// Only watch real Antigravity conversation writes (skip noisy background telemetry).
+	// Watch real Antigravity conversation + annotation writes (skip noisy telemetry).
 	antiAt := latestModTimeInDir(antiConversationsRoot)
+	if annAt := latestModTimeInDir(antiAnnotationsRoot); annAt.After(antiAt) {
+		antiAt = annAt
+	}
 
 	// OpenCode / TeamoRouter writes directly to opencode.db / opencode.db-wal.
 	teamoAt := latestFileModTime(dbPath, dbPath+"-wal")
@@ -429,18 +433,24 @@ func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running b
 func paintAgentMascotFacing(p gui.Painter, agent string, cx, cy, sz float32, running bool, runStep int, wk weatherKind, flipX bool) {
 	px := sz / 18.0
 	bobY := float32(0)
+	strideX := float32(0)
+	step := runStep & 3
 	if running {
-		bob := [4]float32{-0.85, 0.15, -0.85, 0.25}
-		bobY = bob[runStep&3] * px
+		bob := [4]float32{-1.35, 0.25, -1.15, 0.35}
+		sx := [4]float32{-0.65, 0.35, 0.65, -0.25}
+		bobY = bob[step] * px
+		strideX = sx[step] * px
+		if flipX {
+			strideX = -strideX
+		}
 	}
 
 	// Origin of the 16x10 pixel sprite grid centered on (cx, cy).
-	x0 := cx - 8.2*px
+	x0 := cx - 8.2*px + strideX
 	y0 := cy - 4.6*px + bobY
-	step := runStep & 3
-	altPose := running && (step == 0 || step == 2)
+	altPose := running && (step%2 == 0)
 
-	// Ground shadow stays anchored while the pet bounces.
+	// Ground shadow stays anchored beneath the pet while it hops.
 	shadowY0 := cy - 4.6*px
 	switch agent {
 	case agentCodex: // GPT White Dragon
@@ -458,7 +468,7 @@ func paintAgentMascotFacing(p gui.Painter, agent string, cx, cy, sz float32, run
 			paintPixelLayerFacing(p, x0, y0, px, dragonLegsStd, palDragon, flipX)
 			paintPixelLayerFacing(p, x0, y0, px, catEyesOpen, palDragon, flipX)
 		} else {
-			if step < 2 {
+			if step%2 == 0 {
 				paintPixelLayerFacing(p, x0, y0, px, dragonLegsWlkA, palDragon, flipX)
 			} else {
 				paintPixelLayerFacing(p, x0, y0, px, dragonLegsWlkB, palDragon, flipX)
@@ -479,7 +489,7 @@ func paintAgentMascotFacing(p gui.Painter, agent string, cx, cy, sz float32, run
 			paintPixelLayerFacing(p, x0, y0, px, clawdLegsStand, palCat, flipX)
 			paintPixelLayerFacing(p, x0, y0, px, catEyesOpen, palCat, flipX)
 		} else {
-			if step < 2 {
+			if step%2 == 0 {
 				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkA, palCat, flipX)
 			} else {
 				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkB, palCat, flipX)
@@ -501,7 +511,7 @@ func paintAgentMascotFacing(p gui.Painter, agent string, cx, cy, sz float32, run
 			paintPixelLayerFacing(p, x0, y0, px, clawdLegsStand, palClawd, flipX)
 			paintPixelLayerFacing(p, x0, y0, px, clawdEyesOpen, palClawd, flipX)
 		} else {
-			if step < 2 {
+			if step%2 == 0 {
 				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkA, palClawd, flipX)
 			} else {
 				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkB, palClawd, flipX)
@@ -511,19 +521,25 @@ func paintAgentMascotFacing(p gui.Painter, agent string, cx, cy, sz float32, run
 	}
 
 	if running {
-		// Tiny trailing pixel dust puffs behind the running feet.
-		puffCol := graphics.RGBA(62, 142, 246, 175)
-		px1 := x0 - 1.2*px - float32(step%2)*px
+		// Lively trailing pixel dust puffs + speed dash behind the running pet.
+		puffCol := graphics.RGBA(46, 132, 246, 215)
+		px1 := x0 - 1.5*px - float32(step%2)*1.1*px
 		if flipX {
-			px1 = x0 + 16.0*px + float32(step%2)*px
+			px1 = x0 + 16.2*px + float32(step%2)*1.1*px
 		}
-		py1 := shadowY0 + 8.5*px
-		p.FillRect(geometry.Rect(px1, py1, 1.3*px, 1.3*px), puffCol)
-		off := float32(-1.6) * px
+		py1 := shadowY0 + 8.1*px
+		p.FillRect(geometry.Rect(px1, py1, 1.5*px, 1.5*px), puffCol)
+		off := float32(-1.9) * px
 		if flipX {
-			off = 1.6 * px
+			off = 1.9 * px
 		}
-		p.FillRect(geometry.Rect(px1+off, py1-0.9*px, 0.9*px, 0.9*px), graphics.RGBA(62, 142, 246, 110))
+		p.FillRect(geometry.Rect(px1+off, py1-1.1*px, 1.1*px, 1.1*px), graphics.RGBA(46, 132, 246, 145))
+		// Short pixel speed line near mid-body height.
+		lineX := x0 - 2.6*px - float32((step+1)%2)*0.9*px
+		if flipX {
+			lineX = x0 + 16.6*px + float32((step+1)%2)*0.9*px
+		}
+		p.FillRect(geometry.Rect(lineX, y0+4.2*px, 1.8*px, 0.75*px), graphics.RGBA(46, 132, 246, 165))
 	}
 
 	paintMascotWeatherGear(p, x0, y0, px, agent, running, wk)

@@ -1014,7 +1014,9 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	if activeAgent == "" {
 		activeAgent = act.Latest
 	}
-	isRunning := !idle && act.isRunning(activeAgent, now)
+	// Agent running state is independent of user keyboard/mouse idle: an AI
+	// agent often runs long tasks while the user steps away.
+	isRunning := act.isRunning(activeAgent, now)
 	qs := summarizeAgentQuota(activeAgent, m.data)
 	if w.hover == hitMiniAgent {
 		p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, graphics.RGBA(224, 238, 255, 165))
