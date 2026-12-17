@@ -266,112 +266,302 @@ func summarizeAgentQuota(agent string, d *AppData) agentQuotaSummary {
 func agentAccentColor(agent string) graphics.Color {
 	switch agent {
 	case agentCodex:
-		return graphics.RGB(42, 186, 178)
+		return graphics.RGB(116, 134, 188) // GPT Dragon silver-indigo
 	case agentAnti:
-		return graphics.RGB(68, 146, 255)
+		return graphics.RGB(148, 127, 214) // Gemini Cat lavender
 	default:
-		return graphics.RGB(146, 128, 248)
+		return graphics.RGB(217, 119, 87) // Claude Crab coral
 	}
 }
 
-// mascotRunStep returns a 0..3 frame index for the chibi running cycle.
+// mascotRunStep returns a 0..3 frame index for the pixel pet running cycle.
 func mascotRunStep(now time.Time) int {
 	return int((now.UnixMilli() / mascotRunStepMs) % 4)
 }
 
-// ---- vector cartoon AI mascots (standing or running) ----
+// ---- pixel pet mascots (ported from obsidian-prism dual-mascot-rig) ----
+// Mapping:
+//   - Antigravity -> Gemini Cat   (#947fd6 lavender pixel cat)
+//   - Codex       -> GPT Dragon   (silver-blue pixel white dragon with wings & horns)
+//   - TeamoRouter -> Claude Crab  (#d97757 coral Clawd pixel crab)
 
-// paintAgentMascot draws one of the three cute vector AI mascots centered at
-// (cx, cy) with bounding size sz. When running is true, the mascot animates a
-// bouncy chibi run cycle with swinging legs and trailing speed puffs.
-// Today's weather adds a matching seasonal accessory (e.g. fluffy winter hat on
-// snow days, mini umbrella on rain days, cool shades on sunny days).
-func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running bool, runStep int, wk weatherKind) {
-	bobY := float32(0)
-	if running {
-		// Vertical bounce on stride frames.
-		bob := [4]float32{-1.2, 0.3, -1.2, 0.5}
-		bobY = bob[runStep&3] * (sz / 24.0)
-	}
-	headCY := cy - sz*0.08 + bobY
-	bodyCol := agentAccentColor(agent)
-
-	// Draw animated running legs (or calm standing feet) beneath the head.
-	paintMascotLegs(p, cx, headCY+sz*0.24, sz, bodyCol, running, runStep)
-
-	switch agent {
-	case agentCodex:
-		paintCodexHead(p, cx, headCY, sz)
-	case agentAnti:
-		paintAntiHead(p, cx, headCY, sz)
-	default:
-		paintTeamoHead(p, cx, headCY, sz)
-	}
-
-	paintMascotWeatherGear(p, cx, headCY, sz, wk)
+type pixelLayer struct {
+	ox, oy int
+	rows   []string
 }
 
-// paintMascotWeatherGear dresses the mascot according to today's weather.
-func paintMascotWeatherGear(p gui.Painter, cx, headCY, sz float32, wk weatherKind) {
+type pixelPalette map[byte]graphics.Color
+
+var (
+	palClawd = pixelPalette{
+		'#': graphics.RGB(217, 119, 87),
+		's': graphics.RGB(191, 104, 76),
+		'o': graphics.RGB(20, 20, 19),
+		'h': graphics.RGBA(20, 20, 19, 44),
+	}
+	palCat = pixelPalette{
+		'#': graphics.RGB(148, 127, 214),
+		's': graphics.RGB(115, 94, 181),
+		'o': graphics.RGB(20, 20, 19),
+		'h': graphics.RGBA(20, 20, 19, 44),
+	}
+	// Tuned slightly deeper than raw #d7dfef so the silver-white dragon stays
+	// crisp and legible on the light white-blue pill surface.
+	palDragon = pixelPalette{
+		'#': graphics.RGB(186, 198, 224),
+		's': graphics.RGB(122, 136, 174),
+		'U': graphics.RGB(224, 232, 248),
+		'q': graphics.RGB(164, 166, 212),
+		'T': graphics.RGB(132, 138, 196),
+		'X': graphics.RGB(102, 114, 158),
+		'o': graphics.RGB(30, 25, 54),
+		'h': graphics.RGBA(20, 20, 19, 44),
+	}
+)
+
+var (
+	pixShadow = pixelLayer{ox: 2, oy: 10, rows: []string{"hhhhhhhhhhhh"}}
+
+	// Claude Crab (TeamoRouter)
+	clawdBody = pixelLayer{ox: 2, oy: 0, rows: []string{
+		"############", "############", "############", "############",
+		"############", "############", "############", "############",
+	}}
+	clawdClawLStub = pixelLayer{ox: 0, oy: 5, rows: []string{"##", "##"}}
+	clawdClawLOpen = pixelLayer{ox: 0, oy: 4, rows: []string{"##", ".#", "##"}}
+	clawdClawRStub = pixelLayer{ox: 14, oy: 5, rows: []string{"##", "##"}}
+	clawdClawROpen = pixelLayer{ox: 14, oy: 4, rows: []string{"##", "#.", "##"}}
+	clawdLegsStand = pixelLayer{ox: 2, oy: 8, rows: []string{".#.#....#.#.", ".#.#....#.#."}}
+	clawdLegsWalkA = pixelLayer{ox: 2, oy: 8, rows: []string{".#.s....#.s.", ".#......#..."}}
+	clawdLegsWalkB = pixelLayer{ox: 2, oy: 8, rows: []string{".s.#....s.#.", "...#......#."}}
+	clawdEyesOpen  = pixelLayer{ox: 4, oy: 2, rows: []string{"o......o", "o......o"}}
+	clawdEyesRun   = pixelLayer{ox: 5, oy: 2, rows: []string{"o......o", "o......o"}}
+
+	// Gemini Cat (Antigravity)
+	catEarsStand = pixelLayer{ox: 2, oy: -1, rows: []string{"#..........#", "##........##"}}
+	catBodyStand = pixelLayer{ox: 2, oy: 1, rows: []string{
+		"############", "############", "############", "############",
+		"############", "############", "############",
+	}}
+	catTailUp   = pixelLayer{ox: 14, oy: 3, rows: []string{".s", ".#", ".#", "##"}}
+	catTailSway = pixelLayer{ox: 14, oy: 3, rows: []string{".#", ".#", "s#", "#."}}
+	catEyesOpen = pixelLayer{ox: 4, oy: 3, rows: []string{"o......o", "o......o"}}
+	catEyesRun  = pixelLayer{ox: 5, oy: 3, rows: []string{"o......o", "o......o"}}
+
+	// GPT White Dragon (Codex)
+	dragonHorns = pixelLayer{ox: 1, oy: -1, rows: []string{
+		".T............T.",
+		"..XT........TX..",
+	}}
+	dragonBody = pixelLayer{ox: 2, oy: 1, rows: []string{
+		"############",
+		"############",
+		"############",
+		"############",
+		"###UUUUUU###",
+		"###qqqqqq###",
+		"###UUUUUU###",
+	}}
+	dragonWingsRest = pixelLayer{ox: 0, oy: 2, rows: []string{
+		"X..............X",
+		"Xq............qX",
+		".X............X.",
+	}}
+	dragonWingsFlap = pixelLayer{ox: 0, oy: 0, rows: []string{
+		"X..............X",
+		"Xq............qX",
+		".XX..........XX.",
+	}}
+	dragonTailUp   = pixelLayer{ox: 14, oy: 4, rows: []string{"...T", "..XT", ".##.", "##s."}}
+	dragonTailSway = pixelLayer{ox: 14, oy: 5, rows: []string{"...T", ".##T", "##s."}}
+	dragonLegsStd  = pixelLayer{ox: 2, oy: 8, rows: []string{".##......##.", ".##......##."}}
+	dragonLegsWlkA = pixelLayer{ox: 2, oy: 8, rows: []string{".##......ss.", ".##........."}}
+	dragonLegsWlkB = pixelLayer{ox: 2, oy: 8, rows: []string{".ss......##.", ".........##."}}
+)
+
+func paintPixelLayer(p gui.Painter, x0, y0, px float32, layer pixelLayer, pal pixelPalette) {
+	// Slight overlap avoids subpixel hairline seams under fractional DPI scaling.
+	pad := float32(0.25)
+	for r, row := range layer.rows {
+		py := y0 + float32(layer.oy+r)*px
+		for c := 0; c < len(row); c++ {
+			ch := row[c]
+			if ch == '.' || ch == ' ' {
+				continue
+			}
+			col, ok := pal[ch]
+			if !ok {
+				continue
+			}
+			p.FillRect(geometry.Rect(x0+float32(layer.ox+c)*px, py, px+pad, px+pad), col)
+		}
+	}
+}
+
+// paintAgentMascot draws one of the three obsidian-prism pixel pets centered at
+// (cx, cy) within bounding size sz, animating a stride cycle when running and
+// wearing a seasonal weather accessory.
+func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running bool, runStep int, wk weatherKind) {
+	px := sz / 18.0
+	bobY := float32(0)
+	if running {
+		bob := [4]float32{-0.85, 0.15, -0.85, 0.25}
+		bobY = bob[runStep&3] * px
+	}
+
+	// Origin of the 16x10 pixel sprite grid centered on (cx, cy).
+	x0 := cx - 8.2*px
+	y0 := cy - 4.6*px + bobY
+	step := runStep & 3
+	altPose := running && (step == 0 || step == 2)
+
+	// Ground shadow stays anchored while the pet bounces.
+	shadowY0 := cy - 4.6*px
+	switch agent {
+	case agentCodex: // GPT White Dragon
+		paintPixelLayer(p, x0, shadowY0, px, pixShadow, palDragon)
+		if altPose {
+			paintPixelLayer(p, x0, y0, px, dragonWingsFlap, palDragon)
+			paintPixelLayer(p, x0, y0, px, dragonTailSway, palDragon)
+		} else {
+			paintPixelLayer(p, x0, y0, px, dragonWingsRest, palDragon)
+			paintPixelLayer(p, x0, y0, px, dragonTailUp, palDragon)
+		}
+		paintPixelLayer(p, x0, y0, px, dragonHorns, palDragon)
+		paintPixelLayer(p, x0, y0, px, dragonBody, palDragon)
+		if !running {
+			paintPixelLayer(p, x0, y0, px, dragonLegsStd, palDragon)
+			paintPixelLayer(p, x0, y0, px, catEyesOpen, palDragon)
+		} else {
+			if step < 2 {
+				paintPixelLayer(p, x0, y0, px, dragonLegsWlkA, palDragon)
+			} else {
+				paintPixelLayer(p, x0, y0, px, dragonLegsWlkB, palDragon)
+			}
+			paintPixelLayer(p, x0, y0, px, catEyesRun, palDragon)
+		}
+
+	case agentAnti: // Gemini Cat
+		paintPixelLayer(p, x0, shadowY0, px, pixShadow, palCat)
+		if altPose {
+			paintPixelLayer(p, x0, y0, px, catTailSway, palCat)
+		} else {
+			paintPixelLayer(p, x0, y0, px, catTailUp, palCat)
+		}
+		paintPixelLayer(p, x0, y0, px, catEarsStand, palCat)
+		paintPixelLayer(p, x0, y0, px, catBodyStand, palCat)
+		if !running {
+			paintPixelLayer(p, x0, y0, px, clawdLegsStand, palCat)
+			paintPixelLayer(p, x0, y0, px, catEyesOpen, palCat)
+		} else {
+			if step < 2 {
+				paintPixelLayer(p, x0, y0, px, clawdLegsWalkA, palCat)
+			} else {
+				paintPixelLayer(p, x0, y0, px, clawdLegsWalkB, palCat)
+			}
+			paintPixelLayer(p, x0, y0, px, catEyesRun, palCat)
+		}
+
+	default: // Claude Crab (TeamoRouter)
+		paintPixelLayer(p, x0, shadowY0, px, pixShadow, palClawd)
+		paintPixelLayer(p, x0, y0, px, clawdBody, palClawd)
+		if altPose {
+			paintPixelLayer(p, x0, y0, px, clawdClawLOpen, palClawd)
+			paintPixelLayer(p, x0, y0, px, clawdClawROpen, palClawd)
+		} else {
+			paintPixelLayer(p, x0, y0, px, clawdClawLStub, palClawd)
+			paintPixelLayer(p, x0, y0, px, clawdClawRStub, palClawd)
+		}
+		if !running {
+			paintPixelLayer(p, x0, y0, px, clawdLegsStand, palClawd)
+			paintPixelLayer(p, x0, y0, px, clawdEyesOpen, palClawd)
+		} else {
+			if step < 2 {
+				paintPixelLayer(p, x0, y0, px, clawdLegsWalkA, palClawd)
+			} else {
+				paintPixelLayer(p, x0, y0, px, clawdLegsWalkB, palClawd)
+			}
+			paintPixelLayer(p, x0, y0, px, clawdEyesRun, palClawd)
+		}
+	}
+
+	if running {
+		// Tiny trailing pixel dust puffs behind the running feet.
+		puffCol := graphics.RGBA(62, 142, 246, 175)
+		px1 := x0 - 1.2*px - float32(step%2)*px
+		py1 := shadowY0 + 8.5*px
+		p.FillRect(geometry.Rect(px1, py1, 1.3*px, 1.3*px), puffCol)
+		p.FillRect(geometry.Rect(px1-1.6*px, py1-0.9*px, 0.9*px, 0.9*px), graphics.RGBA(62, 142, 246, 110))
+	}
+
+	paintMascotWeatherGear(p, x0, y0, px, agent, running, wk)
+}
+
+// paintMascotWeatherGear dresses the pixel pet according to today's weather.
+func paintMascotWeatherGear(p gui.Painter, x0, y0, px float32, agent string, running bool, wk weatherKind) {
+	pad := float32(0.25)
+	eyeRow := float32(3)
+	if agent == agentTeamo {
+		eyeRow = 2
+	}
+	eyeCol := float32(4)
+	if running {
+		eyeCol = 5
+	}
+
 	switch wk {
 	case weatherSnow:
-		// Cozy festive red knitted scarf wrapped around the neck with a fluttering tail.
-		sy := headCY + sz*0.21
-		red := graphics.RGB(226, 56, 68)
-		redDark := graphics.RGB(186, 38, 50)
-		stripe := graphics.RGB(255, 214, 132)
-		p.FillRoundRect(geometry.Rect(cx-sz*0.27, sy-sz*0.055, sz*0.54, sz*0.11), sz*0.05, red)
-		// Fluttering scarf tail on the right side.
-		p.FillRoundRect(geometry.Rect(cx+sz*0.08, sy+sz*0.02, sz*0.12, sz*0.19), sz*0.04, redDark)
-		p.DrawLine(geometry.Point{X: cx + sz*0.09, Y: sy + sz*0.14}, geometry.Point{X: cx + sz*0.19, Y: sy + sz*0.14}, 1.0, stripe)
-		p.DrawLine(geometry.Point{X: cx - sz*0.16, Y: sy}, geometry.Point{X: cx + sz*0.06, Y: sy}, 0.9, stripe)
+		// Pixel-art festive red knitted scarf wrapped along row 6-7 with a fluttering tail.
+		red := graphics.RGB(226, 54, 66)
+		redDark := graphics.RGB(184, 36, 48)
+		stripe := graphics.RGB(255, 214, 130)
+		p.FillRect(geometry.Rect(x0+2*px, y0+6.6*px, 12*px+pad, 1.4*px+pad), red)
+		p.FillRect(geometry.Rect(x0+4*px, y0+7.1*px, 3*px, 0.55*px), stripe)
+		p.FillRect(geometry.Rect(x0+10.5*px, y0+7.6*px, 2.2*px+pad, 2.3*px+pad), redDark)
+		p.FillRect(geometry.Rect(x0+10.5*px, y0+9.0*px, 2.2*px+pad, 0.55*px), stripe)
+
 	case weatherRain, weatherStorm:
-		// Mini umbrella held above the mascot.
-		umbY := headCY - sz*0.36
-		canopyCol := graphics.RGB(94, 174, 255)
+		// Pixel mini umbrella held above the pet.
+		canopyCol := graphics.RGB(64, 152, 246)
 		if wk == weatherStorm {
-			canopyCol = graphics.RGB(122, 108, 224)
+			canopyCol = graphics.RGB(116, 98, 220)
 		}
-		// Umbrella handle.
-		p.DrawLine(geometry.Point{X: cx + sz*0.18, Y: headCY + sz*0.16}, geometry.Point{X: cx + sz*0.18, Y: umbY}, sz*0.055, graphics.RGB(206, 214, 232))
-		// Umbrella dome.
-		dome := graphics.MoveTo(cx-sz*0.16, umbY+sz*0.04).
-			LineTo(cx+sz*0.02, umbY-sz*0.16).
-			LineTo(cx+sz*0.18, umbY-sz*0.20).
-			LineTo(cx+sz*0.34, umbY-sz*0.16).
-			LineTo(cx+sz*0.50, umbY+sz*0.04).Close()
-		p.FillPath(dome, canopyCol)
+		handleCol := graphics.RGB(130, 148, 178)
+		// Handle stick
+		p.FillRect(geometry.Rect(x0+12.2*px, y0-2.0*px, 0.8*px+pad, 7.2*px), handleCol)
+		// Stepped pixel dome
+		p.FillRect(geometry.Rect(x0+6*px, y0-3.2*px, 11*px+pad, 1.2*px+pad), canopyCol)
+		p.FillRect(geometry.Rect(x0+7.5*px, y0-4.3*px, 8*px+pad, 1.2*px+pad), canopyCol)
+		p.FillRect(geometry.Rect(x0+9.5*px, y0-5.2*px, 4*px+pad, 1.0*px+pad), canopyCol)
 		if wk == weatherStorm {
-			// Tiny golden lightning bolt next to the canopy.
-			bolt := graphics.MoveTo(cx-sz*0.30, umbY-sz*0.02).
-				LineTo(cx-sz*0.38, umbY+sz*0.14).
-				LineTo(cx-sz*0.28, umbY+sz*0.14).
-				LineTo(cx-sz*0.34, umbY+sz*0.28).Close()
-			p.FillPath(bolt, graphics.RGB(255, 214, 84))
+			bolt := graphics.MoveTo(x0+3.2*px, y0-3.8*px).
+				LineTo(x0+1.8*px, y0-1.4*px).
+				LineTo(x0+3.4*px, y0-1.4*px).
+				LineTo(x0+2.2*px, y0+0.8*px).Close()
+			p.FillPath(bolt, graphics.RGB(246, 194, 42))
 		}
+
 	case weatherClear:
-		// Cool amber-tinted sunglasses over the eyes.
-		ey := headCY + sz*0.01
-		lensCol := graphics.RGBA(18, 22, 34, 235)
-		rimCol := graphics.RGB(255, 206, 92)
-		p.FillRoundRect(geometry.Rect(cx-sz*0.26, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, lensCol)
-		p.FillRoundRect(geometry.Rect(cx+sz*0.04, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, lensCol)
-		p.DrawRoundRect(geometry.Rect(cx-sz*0.26, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, 0.9, rimCol)
-		p.DrawRoundRect(geometry.Rect(cx+sz*0.04, ey-sz*0.07, sz*0.22, sz*0.14), sz*0.04, 0.9, rimCol)
-		p.DrawLine(geometry.Point{X: cx - sz*0.04, Y: ey - sz*0.01}, geometry.Point{X: cx + sz*0.04, Y: ey - sz*0.01}, 1.0, rimCol)
+		// Pixel shades aligned straight over the pet's 1x2 eyes.
+		lens := graphics.RGB(20, 22, 30)
+		glint := graphics.RGB(246, 206, 92)
+		p.FillRect(geometry.Rect(x0+(eyeCol-1)*px, y0+eyeRow*px, 3.2*px+pad, 1.9*px+pad), lens)
+		p.FillRect(geometry.Rect(x0+(eyeCol+5.8)*px, y0+eyeRow*px, 3.2*px+pad, 1.9*px+pad), lens)
+		p.FillRect(geometry.Rect(x0+(eyeCol+2.1)*px, y0+(eyeRow+0.3)*px, 3.8*px, 0.7*px), glint)
+		p.FillRect(geometry.Rect(x0+(eyeCol-0.5)*px, y0+(eyeRow+0.3)*px, 0.9*px, 0.6*px), glint)
+		p.FillRect(geometry.Rect(x0+(eyeCol+6.3)*px, y0+(eyeRow+0.3)*px, 0.9*px, 0.6*px), glint)
+
 	case weatherCloudy:
-		// Soft sky-slate cloud floating just above the head (clear on white).
-		cy := headCY - sz*0.39
+		// Stepped pixel cloud floating above the pet's head.
 		cCol := graphics.RGBA(116, 152, 206, 235)
-		p.FillEllipse(geometry.Point{X: cx - sz*0.12, Y: cy}, sz*0.11, sz*0.08, cCol)
-		p.FillEllipse(geometry.Point{X: cx + sz*0.02, Y: cy - sz*0.04}, sz*0.13, sz*0.10, cCol)
-		p.FillEllipse(geometry.Point{X: cx + sz*0.15, Y: cy}, sz*0.10, sz*0.08, cCol)
+		p.FillRect(geometry.Rect(x0+4.5*px, y0-3.2*px, 7.5*px+pad, 1.3*px+pad), cCol)
+		p.FillRect(geometry.Rect(x0+6.0*px, y0-4.3*px, 4.5*px+pad, 1.2*px+pad), cCol)
+
 	case weatherFog:
-		// Soft steel-blue mist wisps floating near the base.
-		fy := headCY + sz*0.20
+		// Soft steel-blue pixel mist wisps near the feet.
 		mist := graphics.RGBA(112, 140, 184, 210)
-		p.DrawLine(geometry.Point{X: cx - sz*0.32, Y: fy}, geometry.Point{X: cx + sz*0.26, Y: fy}, 1.3, mist)
-		p.DrawLine(geometry.Point{X: cx - sz*0.22, Y: fy + sz*0.09}, geometry.Point{X: cx + sz*0.32, Y: fy + sz*0.09}, 1.1, graphics.RGBA(112, 140, 184, 155))
+		p.FillRect(geometry.Rect(x0+1.5*px, y0+8.8*px, 11*px, 0.85*px), mist)
+		p.FillRect(geometry.Rect(x0+4.0*px, y0+10.0*px, 10*px, 0.8*px), graphics.RGBA(112, 140, 184, 150))
 	}
 }
 
@@ -451,137 +641,4 @@ func paintSnowflake(p gui.Painter, cx, cy, r float32, col graphics.Color) {
 		p.DrawLine(geometry.Point{X: cx - dx, Y: cy - dy}, geometry.Point{X: cx + dx, Y: cy + dy}, sw, col)
 	}
 	p.FillEllipse(geometry.Point{X: cx, Y: cy}, 1.3, 1.3, col)
-}
-
-func paintMascotLegs(p gui.Painter, cx, hipY, sz float32, legCol graphics.Color, running bool, runStep int) {
-	sw := sz * 0.11
-	if sw < 1.3 {
-		sw = 1.3
-	}
-	legLen := sz * 0.24
-	if !running {
-		// Standing calmly still.
-		p.DrawLine(geometry.Point{X: cx - sz*0.11, Y: hipY}, geometry.Point{X: cx - sz*0.11, Y: hipY + legLen}, sw, legCol)
-		p.DrawLine(geometry.Point{X: cx + sz*0.11, Y: hipY}, geometry.Point{X: cx + sz*0.11, Y: hipY + legLen}, sw, legCol)
-		return
-	}
-
-	// 4-frame stride cycle: legs scissor forward/back while running right.
-	angles := [4][2]float64{
-		{-0.65, 0.55},
-		{-0.15, 0.15},
-		{0.55, -0.65},
-		{0.15, -0.15},
-	}
-	a := angles[runStep&3]
-	for i, ang := range a {
-		ox := cx - sz*0.06
-		if i == 1 {
-			ox = cx + sz*0.06
-		}
-		fx := ox + legLen*float32(math.Sin(ang))
-		fy := hipY + legLen*float32(math.Cos(ang))
-		p.DrawLine(geometry.Point{X: ox, Y: hipY}, geometry.Point{X: fx, Y: fy}, sw, legCol)
-	}
-
-	// Tiny trailing sky-blue speed puffs behind the running feet.
-	puffCol := graphics.RGBA(62, 142, 246, 175)
-	px1 := cx - sz*0.42 - float32(runStep%2)*sz*0.06
-	py1 := hipY + legLen*0.65
-	p.FillEllipse(geometry.Point{X: px1, Y: py1}, sz*0.055, sz*0.04, puffCol)
-	p.FillEllipse(geometry.Point{X: px1 - sz*0.11, Y: py1 - sz*0.05}, sz*0.035, sz*0.03, graphics.RGBA(62, 142, 246, 110))
-}
-
-func paintBrightEyes(p gui.Painter, cx, eyeY, sz float32, eyeCol graphics.Color) {
-	ex := sz * 0.14
-	er := sz * 0.068
-	if er < 1.0 {
-		er = 1.0
-	}
-	p.FillEllipse(geometry.Point{X: cx - ex, Y: eyeY}, er, er, eyeCol)
-	p.FillEllipse(geometry.Point{X: cx + ex, Y: eyeY}, er, er, eyeCol)
-}
-
-// Codex: cute teal-mint terminal robot with glowing amber antenna & dark visor.
-func paintCodexHead(p gui.Painter, cx, cy, sz float32) {
-	bodyCol := graphics.RGB(44, 192, 184)
-	earCol := graphics.RGB(30, 146, 142)
-	visorCol := graphics.RGB(18, 26, 34)
-	eyeCol := graphics.RGB(156, 255, 244)
-	gold := graphics.RGB(255, 202, 92)
-
-	antY := cy - sz*0.36
-	p.DrawLine(geometry.Point{X: cx, Y: cy - sz*0.20}, geometry.Point{X: cx, Y: antY}, sz*0.07, bodyCol)
-	p.FillEllipse(geometry.Point{X: cx, Y: antY}, sz*0.08, sz*0.08, gold)
-
-	headW, headH := sz*0.64, sz*0.48
-	headY := cy - headH*0.46
-	p.FillRoundRect(geometry.Rect(cx-headW/2-sz*0.07, headY+headH*0.25, sz*0.09, headH*0.46), sz*0.04, earCol)
-	p.FillRoundRect(geometry.Rect(cx+headW/2-sz*0.02, headY+headH*0.25, sz*0.09, headH*0.46), sz*0.04, earCol)
-
-	p.FillRoundRect(geometry.Rect(cx-headW/2, headY, headW, headH), sz*0.16, bodyCol)
-	p.FillRoundRect(geometry.Rect(cx-headW*0.38, headY+headH*0.18, headW*0.76, headH*0.62), sz*0.11, visorCol)
-
-	paintBrightEyes(p, cx, headY+headH*0.49, sz, eyeCol)
-}
-
-// Antigravity: cute cosmic-blue floating astro spirit with golden halo ring.
-func paintAntiHead(p gui.Painter, cx, cy, sz float32) {
-	bodyCol := graphics.RGB(72, 150, 255)
-	visorCol := graphics.RGB(16, 22, 40)
-	eyeCol := graphics.RGB(238, 246, 255)
-	gold := graphics.RGB(255, 206, 98)
-
-	haloY := cy - sz*0.33
-	p.DrawEllipse(geometry.Point{X: cx, Y: haloY}, sz*0.23, sz*0.07, sz*0.065, gold)
-
-	headR := sz * 0.29
-	p.FillEllipse(geometry.Point{X: cx, Y: cy}, headR, headR*0.92, bodyCol)
-	p.FillRoundRect(geometry.Rect(cx-headR*0.76, cy-headR*0.50, headR*1.52, headR*0.98), headR*0.44, visorCol)
-	p.FillEllipse(geometry.Point{X: cx - headR*0.44, Y: cy - headR*0.26}, sz*0.036, sz*0.036, graphics.RGBA(255, 255, 255, 195))
-
-	paintBrightEyes(p, cx, cy+sz*0.01, sz, eyeCol)
-}
-
-// TeamoRouter: cute indigo-violet cyber cat mascot with pointed ears & whiskers.
-func paintTeamoHead(p gui.Painter, cx, cy, sz float32) {
-	bodyCol := graphics.RGB(148, 130, 248)
-	earInner := graphics.RGB(248, 184, 156)
-	eyeCol := graphics.RGB(252, 248, 255)
-	gold := graphics.RGB(255, 202, 92)
-
-	rx, ry := sz*0.30, sz*0.25
-
-	leftEar := graphics.MoveTo(cx-rx*0.82, cy-ry*0.30).
-		LineTo(cx-rx*0.66, cy-ry*1.42).
-		LineTo(cx-rx*0.14, cy-ry*0.74).Close()
-	rightEar := graphics.MoveTo(cx+rx*0.82, cy-ry*0.30).
-		LineTo(cx+rx*0.66, cy-ry*1.42).
-		LineTo(cx+rx*0.14, cy-ry*0.74).Close()
-	p.FillPath(leftEar, bodyCol)
-	p.FillPath(rightEar, bodyCol)
-
-	leftIn := graphics.MoveTo(cx-rx*0.68, cy-ry*0.48).
-		LineTo(cx-rx*0.58, cy-ry*1.16).
-		LineTo(cx-rx*0.26, cy-ry*0.74).Close()
-	rightIn := graphics.MoveTo(cx+rx*0.68, cy-ry*0.48).
-		LineTo(cx+rx*0.58, cy-ry*1.16).
-		LineTo(cx+rx*0.26, cy-ry*0.74).Close()
-	p.FillPath(leftIn, earInner)
-	p.FillPath(rightIn, earInner)
-
-	p.FillEllipse(geometry.Point{X: cx, Y: cy}, rx, ry, bodyCol)
-	p.FillEllipse(geometry.Point{X: cx, Y: cy - ry*0.50}, sz*0.044, sz*0.044, gold)
-
-	wCol := graphics.RGBA(230, 224, 255, 175)
-	wSw := sz * 0.04
-	if wSw < 0.8 {
-		wSw = 0.8
-	}
-	p.DrawLine(geometry.Point{X: cx - rx*0.78, Y: cy + ry*0.15}, geometry.Point{X: cx - rx*1.10, Y: cy + ry*0.05}, wSw, wCol)
-	p.DrawLine(geometry.Point{X: cx - rx*0.78, Y: cy + ry*0.34}, geometry.Point{X: cx - rx*1.08, Y: cy + ry*0.42}, wSw, wCol)
-	p.DrawLine(geometry.Point{X: cx + rx*0.78, Y: cy + ry*0.15}, geometry.Point{X: cx + rx*1.10, Y: cy + ry*0.05}, wSw, wCol)
-	p.DrawLine(geometry.Point{X: cx + rx*0.78, Y: cy + ry*0.34}, geometry.Point{X: cx + rx*1.08, Y: cy + ry*0.42}, wSw, wCol)
-
-	paintBrightEyes(p, cx, cy+sz*0.01, sz, eyeCol)
 }
