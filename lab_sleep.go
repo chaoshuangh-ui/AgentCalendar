@@ -263,26 +263,36 @@ func (w *calendarWidget) paintLabSleepExpanded(p gui.Painter, phase float64) {
 	wk := classifyWeather(wt)
 
 	// Minimal header: brand + lab toggle + mini collapse + lock.
-	p.FillEllipse(geometry.Point{X: contentX + 3, Y: 30}, 3.2, 3.2, graphics.RGB(37, 112, 232))
-	text(p, "AGENTCALENDAR", contentX+12, 20, 110, 20, 8,
+	p.FillEllipse(geometry.Point{X: contentX + 1, Y: 30}, 2.8, 2.8, graphics.RGB(37, 112, 232))
+	text(p, "AGENTCALENDAR", contentX+8, 20, 86, 20, 7.5,
 		typography.FontWeightSemibold, graphics.RGB(74, 96, 134), typography.TextAlignBegin)
 	w.paintLabButton(p)
 	w.paintMiniButton(p)
 	w.paintLock(p)
 
-	// Live clock + prominent "实验中" status pill.
+	// Live clock + prominent "实验中" status pill (icon + label centered as one unit).
 	text(p, now.Format("15:04"), 28, 62, 344, 42, 32,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignCenter)
 
 	elapsed := formatLabElapsed(now.Sub(m.labSince))
-	pillW := float32(158)
+	pillText := "实验中 · " + elapsed
+	tw := textWidth(pillText, 12, typography.FontWeightSemibold)
+	if tw < 80 {
+		tw = 88
+	}
+	pillW := float32(162)
+	if tw+44 > pillW {
+		pillW = tw + 44
+	}
 	pillX := (winW - pillW) / 2
 	pillY := float32(114)
 	p.FillRoundRect(geometry.Rect(pillX, pillY, pillW, 30), 15, graphics.RGBA(232, 243, 255, 235))
 	p.DrawRoundRect(geometry.Rect(pillX, pillY, pillW, 30), 15, 1.2, breathBorderColor(phase))
-	paintLabFlaskIcon(p, pillX+20, pillY+15, 1.15, graphics.RGB(32, 98, 214))
-	text(p, "实验中 · "+elapsed, pillX+34, pillY+4, pillW-44, 22, 12,
-		typography.FontWeightSemibold, graphics.RGB(28, 86, 198), typography.TextAlignCenter)
+	contentW := float32(14) + 6 + tw
+	startX := pillX + (pillW-contentW)/2
+	paintLabFlaskIcon(p, startX+6, pillY+15, 1.1, graphics.RGB(32, 98, 214))
+	text(p, pillText, startX+18, pillY, tw+6, 30, 12,
+		typography.FontWeightSemibold, graphics.RGB(28, 86, 198), typography.TextAlignBegin)
 
 	text(p, "实验中 · 像素伙伴留守活动中（点击宠物互动）", 28, 156, 344, 18, 10,
 		typography.FontWeightRegular, graphics.RGB(94, 114, 146), typography.TextAlignCenter)
@@ -360,11 +370,16 @@ func (w *calendarWidget) paintLabSleepMini(p gui.Painter, phase float64) {
 	p.FillEllipse(geometry.Point{X: 16, Y: miniH / 2}, auraR, auraR, graphics.RGBA(56, 138, 246, auraA))
 	p.FillEllipse(geometry.Point{X: 16, Y: miniH / 2}, 4, 4, graphics.RGB(37, 112, 232))
 
-	p.FillRoundRect(geometry.Rect(27, 15, 78, 48), 14, graphics.RGBA(230, 241, 255, 245))
-	paintLabFlaskIcon(p, 42, 30, 1.0, graphics.RGB(32, 98, 214))
-	text(p, "实验中", 50, 20, 50, 18, 11,
+	p.FillRoundRect(geometry.Rect(27, 15, 82, 48), 14, graphics.RGBA(230, 241, 255, 245))
+	miniTw := textWidth("实验中", 11, typography.FontWeightBold)
+	if miniTw < 28 {
+		miniTw = 34
+	}
+	miniStartX := 27 + (82-(12+5+miniTw))/2
+	paintLabFlaskIcon(p, miniStartX+5, 30, 0.95, graphics.RGB(32, 98, 214))
+	text(p, "实验中", miniStartX+15, 21, miniTw+4, 18, 11,
 		typography.FontWeightBold, graphics.RGB(28, 86, 198), typography.TextAlignBegin)
-	text(p, formatLabElapsed(now.Sub(m.labSince)), 32, 41, 68, 16, 10,
+	text(p, formatLabElapsed(now.Sub(m.labSince)), 27, 41, 82, 16, 10,
 		typography.FontWeightSemibold, graphics.RGB(72, 102, 152), typography.TextAlignCenter)
 
 	// Middle playground: all three pixel pets roaming together.

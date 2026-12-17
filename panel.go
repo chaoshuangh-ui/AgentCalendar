@@ -33,8 +33,8 @@ const (
 // ---- panel layout constants (design space) ----
 const (
 	// Compact two-tab switcher leaving room for the mini-collapse and right controls.
-	tabCalX, tabPanelX float32 = 128, 174
-	tabY, tabW, tabH   float32 = 20, 42, 20
+	tabCalX, tabPanelX float32 = 132, 176
+	tabY, tabW, tabH   float32 = 20, 40, 20
 
 	// The scrollable content region sits between the fixed header and the
 	// Panel scrollable viewport fills the space below the header down to the card margin.
@@ -818,8 +818,8 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 			delFg = graphics.RGB(196, 52, 66)
 		}
 		p.FillEllipse(geometry.Point{X: deadlineDelX, Y: cy}, 8, 8, delBg)
-		text(p, "×", deadlineDelX-8, cy-8, 16, 16, 12,
-			typography.FontWeightRegular, delFg, typography.TextAlignCenter)
+		p.DrawLine(geometry.Point{X: deadlineDelX - 2.8, Y: cy - 2.8}, geometry.Point{X: deadlineDelX + 2.8, Y: cy + 2.8}, 1.4, delFg)
+		p.DrawLine(geometry.Point{X: deadlineDelX + 2.8, Y: cy - 2.8}, geometry.Point{X: deadlineDelX - 2.8, Y: cy + 2.8}, 1.4, delFg)
 	}
 }
 
@@ -881,8 +881,8 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 			delFg = graphics.RGB(196, 52, 66)
 		}
 		p.FillEllipse(geometry.Point{X: todoDelX, Y: cy}, 9, 9, delBg)
-		text(p, "×", todoDelX-9, cy-9, 18, 18, 14,
-			typography.FontWeightRegular, delFg, typography.TextAlignCenter)
+		p.DrawLine(geometry.Point{X: todoDelX - 3.0, Y: cy - 3.0}, geometry.Point{X: todoDelX + 3.0, Y: cy + 3.0}, 1.5, delFg)
+		p.DrawLine(geometry.Point{X: todoDelX + 3.0, Y: cy - 3.0}, geometry.Point{X: todoDelX - 3.0, Y: cy + 3.0}, 1.5, delFg)
 	}
 }
 

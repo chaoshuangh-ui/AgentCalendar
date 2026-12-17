@@ -741,13 +741,23 @@ func text(p gui.Painter, s string, x, y, w, h, size float32, weight typography.F
 		Font:      typography.FontInfo{Family: "Segoe UI", Size: size, Weight: weight},
 		TextAlign: align,
 		TextColor: col,
-	}, w, h)
+	}, w, 1e4)
 	if err != nil {
 		return
 	}
 	defer tl.Destroy()
-	_, th := tl.MeasureSize()
-	p.DrawTextLayout(geometry.Point{X: x, Y: y + (h-th)/2}, tl)
+	lines, _ := tl.MeasureMetrics()
+	var drawY float32
+	if len(lines) == 1 && lines[0].Baseline > 0 {
+		// Optically center the visible glyph body (cap-height ~0.72*size above
+		// baseline) rather than the asymmetric font em-box.
+		inkCenter := lines[0].Baseline - size*0.36
+		drawY = y + h/2 - inkCenter
+	} else {
+		_, th := tl.MeasureSize()
+		drawY = y + (h-th)/2
+	}
+	p.DrawTextLayout(geometry.Point{X: x, Y: drawY}, tl)
 }
 
 // textWrapped is like text, but lets the layout wrap long content inside w so
