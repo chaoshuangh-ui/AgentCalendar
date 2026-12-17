@@ -934,14 +934,13 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		p.FillRoundRect(geometry.Rect(82, 47, fw, 5), 2.5, dotCol)
 	}
 
-	// Open middle zone: ambient weather icon (snowflakes, raindrops, sun, clouds)
-	// plus either the nearest DDL badge or live temperature.
+	// Open middle zone: either a spacious two-line DDL badge (when deadlines
+	// exist; the pet already wears today's weather gear) or weather icon + temp.
 	hasDDL := false
 	if m.panel != nil {
 		dls := m.panel.deadlines()
 		if len(dls) > 0 {
 			hasDDL = true
-			paintWeatherBadge(p, 140, 20, 22, 38, wt, phase)
 			now := time.Now()
 			pick := dls[0]
 			for _, it := range dls {
@@ -972,17 +971,17 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 					tag = itoa(days) + "d"
 				}
 			}
-			p.FillRoundRect(geometry.Rect(166, 19, 44, 40), 10, bg)
-			text(p, miniDDLShortTitle(pick.Title), 168, 22, 40, 15, 8.2,
+			p.FillRoundRect(geometry.Rect(144, 18, 58, 42), 12, bg)
+			text(p, miniDDLShortTitle(pick.Title), 147, 21, 52, 16, 8.8,
 				typography.FontWeightMedium, fg, typography.TextAlignCenter)
-			text(p, tag, 168, 37, 40, 18, 10.5,
+			text(p, tag, 147, 38, 52, 18, 11,
 				typography.FontWeightBold, fg, typography.TextAlignCenter)
 		}
 	}
 	if !hasDDL && wt.Available {
-		paintWeatherBadge(p, 142, 20, 24, 38, wt, phase)
+		paintWeatherBadge(p, 144, 20, 24, 38, wt, phase)
 		tempStr := itoa(int(math.Round(wt.Temp))) + "°"
-		text(p, tempStr, 171, 26, 30, 26, 13.5,
+		text(p, tempStr, 173, 26, 30, 26, 13.5,
 			typography.FontWeightSemibold, graphics.RGB(44, 72, 116), typography.TextAlignBegin)
 	}
 
@@ -999,17 +998,17 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		p.FillRoundRect(geometry.Rect(miniAgentX, miniAgentY, miniAgentW, miniAgentH), 16, graphics.RGBA(224, 238, 255, 165))
 	}
 
-	paintAgentMascot(p, activeAgent, 234, 41, 46, isRunning, mascotRunStep(now), wk)
+	paintAgentMascot(p, activeAgent, 236, 41, 46, isRunning, mascotRunStep(now), wk)
 
 	valCol := agentQuotaColor(activeAgent)
 	if !qs.Available {
 		valCol = graphics.RGB(122, 138, 166)
 	}
-	text(p, qs.ValueText, 273, 18, 58, 24, 14,
+	text(p, qs.ValueText, 275, 18, 58, 24, 14,
 		typography.FontWeightBold, valCol, typography.TextAlignEnd)
 
 	// Mini remaining quota bar aligned with the left work-goal bar baseline.
-	barX, barY, barW, barH := float32(277), float32(47), float32(54), float32(5)
+	barX, barY, barW, barH := float32(279), float32(47), float32(54), float32(5)
 	p.FillRoundRect(geometry.Rect(barX, barY, barW, barH), 2.5, graphics.RGBA(218, 230, 248, 255))
 	if qs.Available && qs.Remaining > 0 {
 		fw := barW * float32(qs.Remaining)
