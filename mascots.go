@@ -393,6 +393,10 @@ var (
 )
 
 func paintPixelLayer(p gui.Painter, x0, y0, px float32, layer pixelLayer, pal pixelPalette) {
+	paintPixelLayerFacing(p, x0, y0, px, layer, pal, false)
+}
+
+func paintPixelLayerFacing(p gui.Painter, x0, y0, px float32, layer pixelLayer, pal pixelPalette, flipX bool) {
 	// Slight overlap avoids subpixel hairline seams under fractional DPI scaling.
 	pad := float32(0.25)
 	for r, row := range layer.rows {
@@ -406,7 +410,11 @@ func paintPixelLayer(p gui.Painter, x0, y0, px float32, layer pixelLayer, pal pi
 			if !ok {
 				continue
 			}
-			p.FillRect(geometry.Rect(x0+float32(layer.ox+c)*px, py, px+pad, px+pad), col)
+			colIdx := layer.ox + c
+			if flipX {
+				colIdx = 15 - colIdx
+			}
+			p.FillRect(geometry.Rect(x0+float32(colIdx)*px, py, px+pad, px+pad), col)
 		}
 	}
 }
@@ -415,6 +423,10 @@ func paintPixelLayer(p gui.Painter, x0, y0, px float32, layer pixelLayer, pal pi
 // (cx, cy) within bounding size sz, animating a stride cycle when running and
 // wearing a seasonal weather accessory.
 func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running bool, runStep int, wk weatherKind) {
+	paintAgentMascotFacing(p, agent, cx, cy, sz, running, runStep, wk, false)
+}
+
+func paintAgentMascotFacing(p gui.Painter, agent string, cx, cy, sz float32, running bool, runStep int, wk weatherKind, flipX bool) {
 	px := sz / 18.0
 	bobY := float32(0)
 	if running {
@@ -432,69 +444,69 @@ func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running b
 	shadowY0 := cy - 4.6*px
 	switch agent {
 	case agentCodex: // GPT White Dragon
-		paintPixelLayer(p, x0, shadowY0, px, pixShadow, palDragon)
+		paintPixelLayerFacing(p, x0, shadowY0, px, pixShadow, palDragon, flipX)
 		if altPose {
-			paintPixelLayer(p, x0, y0, px, dragonWingsFlap, palDragon)
-			paintPixelLayer(p, x0, y0, px, dragonTailSway, palDragon)
+			paintPixelLayerFacing(p, x0, y0, px, dragonWingsFlap, palDragon, flipX)
+			paintPixelLayerFacing(p, x0, y0, px, dragonTailSway, palDragon, flipX)
 		} else {
-			paintPixelLayer(p, x0, y0, px, dragonWingsRest, palDragon)
-			paintPixelLayer(p, x0, y0, px, dragonTailUp, palDragon)
+			paintPixelLayerFacing(p, x0, y0, px, dragonWingsRest, palDragon, flipX)
+			paintPixelLayerFacing(p, x0, y0, px, dragonTailUp, palDragon, flipX)
 		}
-		paintPixelLayer(p, x0, y0, px, dragonHorns, palDragon)
-		paintPixelLayer(p, x0, y0, px, dragonBody, palDragon)
+		paintPixelLayerFacing(p, x0, y0, px, dragonHorns, palDragon, flipX)
+		paintPixelLayerFacing(p, x0, y0, px, dragonBody, palDragon, flipX)
 		if !running {
-			paintPixelLayer(p, x0, y0, px, dragonLegsStd, palDragon)
-			paintPixelLayer(p, x0, y0, px, catEyesOpen, palDragon)
+			paintPixelLayerFacing(p, x0, y0, px, dragonLegsStd, palDragon, flipX)
+			paintPixelLayerFacing(p, x0, y0, px, catEyesOpen, palDragon, flipX)
 		} else {
 			if step < 2 {
-				paintPixelLayer(p, x0, y0, px, dragonLegsWlkA, palDragon)
+				paintPixelLayerFacing(p, x0, y0, px, dragonLegsWlkA, palDragon, flipX)
 			} else {
-				paintPixelLayer(p, x0, y0, px, dragonLegsWlkB, palDragon)
+				paintPixelLayerFacing(p, x0, y0, px, dragonLegsWlkB, palDragon, flipX)
 			}
-			paintPixelLayer(p, x0, y0, px, catEyesRun, palDragon)
+			paintPixelLayerFacing(p, x0, y0, px, catEyesRun, palDragon, flipX)
 		}
 
 	case agentAnti: // Gemini Cat
-		paintPixelLayer(p, x0, shadowY0, px, pixShadow, palCat)
+		paintPixelLayerFacing(p, x0, shadowY0, px, pixShadow, palCat, flipX)
 		if altPose {
-			paintPixelLayer(p, x0, y0, px, catTailSway, palCat)
+			paintPixelLayerFacing(p, x0, y0, px, catTailSway, palCat, flipX)
 		} else {
-			paintPixelLayer(p, x0, y0, px, catTailUp, palCat)
+			paintPixelLayerFacing(p, x0, y0, px, catTailUp, palCat, flipX)
 		}
-		paintPixelLayer(p, x0, y0, px, catEarsStand, palCat)
-		paintPixelLayer(p, x0, y0, px, catBodyStand, palCat)
+		paintPixelLayerFacing(p, x0, y0, px, catEarsStand, palCat, flipX)
+		paintPixelLayerFacing(p, x0, y0, px, catBodyStand, palCat, flipX)
 		if !running {
-			paintPixelLayer(p, x0, y0, px, clawdLegsStand, palCat)
-			paintPixelLayer(p, x0, y0, px, catEyesOpen, palCat)
+			paintPixelLayerFacing(p, x0, y0, px, clawdLegsStand, palCat, flipX)
+			paintPixelLayerFacing(p, x0, y0, px, catEyesOpen, palCat, flipX)
 		} else {
 			if step < 2 {
-				paintPixelLayer(p, x0, y0, px, clawdLegsWalkA, palCat)
+				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkA, palCat, flipX)
 			} else {
-				paintPixelLayer(p, x0, y0, px, clawdLegsWalkB, palCat)
+				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkB, palCat, flipX)
 			}
-			paintPixelLayer(p, x0, y0, px, catEyesRun, palCat)
+			paintPixelLayerFacing(p, x0, y0, px, catEyesRun, palCat, flipX)
 		}
 
 	default: // Claude Crab (TeamoRouter)
-		paintPixelLayer(p, x0, shadowY0, px, pixShadow, palClawd)
-		paintPixelLayer(p, x0, y0, px, clawdBody, palClawd)
+		paintPixelLayerFacing(p, x0, shadowY0, px, pixShadow, palClawd, flipX)
+		paintPixelLayerFacing(p, x0, y0, px, clawdBody, palClawd, flipX)
 		if altPose {
-			paintPixelLayer(p, x0, y0, px, clawdClawLOpen, palClawd)
-			paintPixelLayer(p, x0, y0, px, clawdClawROpen, palClawd)
+			paintPixelLayerFacing(p, x0, y0, px, clawdClawLOpen, palClawd, flipX)
+			paintPixelLayerFacing(p, x0, y0, px, clawdClawROpen, palClawd, flipX)
 		} else {
-			paintPixelLayer(p, x0, y0, px, clawdClawLStub, palClawd)
-			paintPixelLayer(p, x0, y0, px, clawdClawRStub, palClawd)
+			paintPixelLayerFacing(p, x0, y0, px, clawdClawLStub, palClawd, flipX)
+			paintPixelLayerFacing(p, x0, y0, px, clawdClawRStub, palClawd, flipX)
 		}
 		if !running {
-			paintPixelLayer(p, x0, y0, px, clawdLegsStand, palClawd)
-			paintPixelLayer(p, x0, y0, px, clawdEyesOpen, palClawd)
+			paintPixelLayerFacing(p, x0, y0, px, clawdLegsStand, palClawd, flipX)
+			paintPixelLayerFacing(p, x0, y0, px, clawdEyesOpen, palClawd, flipX)
 		} else {
 			if step < 2 {
-				paintPixelLayer(p, x0, y0, px, clawdLegsWalkA, palClawd)
+				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkA, palClawd, flipX)
 			} else {
-				paintPixelLayer(p, x0, y0, px, clawdLegsWalkB, palClawd)
+				paintPixelLayerFacing(p, x0, y0, px, clawdLegsWalkB, palClawd, flipX)
 			}
-			paintPixelLayer(p, x0, y0, px, clawdEyesRun, palClawd)
+			paintPixelLayerFacing(p, x0, y0, px, clawdEyesRun, palClawd, flipX)
 		}
 	}
 
@@ -502,9 +514,16 @@ func paintAgentMascot(p gui.Painter, agent string, cx, cy, sz float32, running b
 		// Tiny trailing pixel dust puffs behind the running feet.
 		puffCol := graphics.RGBA(62, 142, 246, 175)
 		px1 := x0 - 1.2*px - float32(step%2)*px
+		if flipX {
+			px1 = x0 + 16.0*px + float32(step%2)*px
+		}
 		py1 := shadowY0 + 8.5*px
 		p.FillRect(geometry.Rect(px1, py1, 1.3*px, 1.3*px), puffCol)
-		p.FillRect(geometry.Rect(px1-1.6*px, py1-0.9*px, 0.9*px, 0.9*px), graphics.RGBA(62, 142, 246, 110))
+		off := float32(-1.6) * px
+		if flipX {
+			off = 1.6 * px
+		}
+		p.FillRect(geometry.Rect(px1+off, py1-0.9*px, 0.9*px, 0.9*px), graphics.RGBA(62, 142, 246, 110))
 	}
 
 	paintMascotWeatherGear(p, x0, y0, px, agent, running, wk)

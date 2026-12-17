@@ -84,18 +84,23 @@ const (
 	hitRefresh   = 8
 	hitMini      = 9
 	hitMiniAgent = 10
+	hitLabMode   = 11
 	hitDayMin    = 100
+	hitLabPetMin = 2000 // 2000 + pet index (0..2)
 )
 
 // appModel is the shared, mutable state. GUI callbacks are the only writers.
 type appModel struct {
 	data        *AppData
-	monthIdx    int    // 0 = current month, larger = older
-	selected    int    // -1 = no popup, otherwise day index in current month
-	locked      bool   // when true, the window cannot be dragged
-	mini        bool   // when true, collapsed into 400x52 mini pill bar
-	miniAgent   string // "" = auto-detect active agent; otherwise Codex/Antigravity/TeamoRouter
-	winX        int    // saved window position (screen coordinates), -1 = default
+	monthIdx    int           // 0 = current month, larger = older
+	selected    int           // -1 = no popup, otherwise day index in current month
+	locked      bool          // when true, the window cannot be dragged
+	mini        bool          // when true, collapsed into 400x78 mini pill bar
+	miniAgent   string        // "" = auto-detect active agent; otherwise Codex/Antigravity/TeamoRouter
+	labMode     bool          // when true, sleep mode ("实验中") with 3 pixel pets roaming
+	labSince    time.Time     // when current lab sleep session started
+	labPlay     labPlayground // autonomous pixel-pet playground state
+	winX        int           // saved window position (screen coordinates), -1 = default
 	winY        int
 	widget      *calendarWidget
 	hwnd        winapi.HWND
@@ -306,6 +311,9 @@ func (m *appModel) hitTest(widgetPos geometry.Point, popupOpen bool) int {
 	}
 	dp := w.designPos(widgetPos)
 
+	if m.labMode {
+		return m.labHitTest(dp)
+	}
 	if m.mini {
 		if pointInCircle(dp, miniExpandX, miniExpandY, 15) {
 			return hitMini
@@ -334,6 +342,9 @@ func (m *appModel) hitTest(widgetPos geometry.Point, popupOpen bool) int {
 	}
 	if pointInRect(dp, tabPanelX, tabY, tabW, tabH) {
 		return hitTabPanel
+	}
+	if pointInCircle(dp, labX, labY, labR) {
+		return hitLabMode
 	}
 	if pointInCircle(dp, miniX, miniY, miniR) {
 		return hitMini
@@ -488,6 +499,15 @@ func (v *calendarView) Mount(ui.BuildContext) gui.Widget {
 			m.selected = -1
 		case a == hitClose:
 			m.selected = -1
+		case a == hitLabMode:
+			m.labMode = !m.labMode
+			if m.labMode {
+				m.labSince = time.Now()
+				m.labPlay.ensureInit(m.labSince)
+				m.selected = -1
+			}
+		case a >= hitLabPetMin && a < hitLabPetMin+3:
+			m.labPlay.poke(a-hitLabPetMin, time.Now())
 		case a == hitMini:
 			w.toggleMini()
 		case a == hitMiniAgent:
@@ -780,6 +800,10 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 
 	phase := breathPhase(time.Now())
 	if m.mini {
+		if m.labMode {
+			w.paintLabSleepMini(p, phase)
+			return
+		}
 		w.paintMiniBar(p, phase)
 		return
 	}
@@ -791,6 +815,11 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 	p.FillRoundRect(card, 22, graphics.RGBA(248, 251, 255, 255))
 	w.bgLogo.paint(p, phase)
 	p.DrawRoundRect(card, 22, 1.3, breathBorderColor(phase))
+
+	if m.labMode {
+		w.paintLabSleepExpanded(p, phase)
+		return
+	}
 
 	if m.page == 1 {
 		if m.tracker != nil {

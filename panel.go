@@ -33,8 +33,8 @@ const (
 // ---- panel layout constants (design space) ----
 const (
 	// Compact two-tab switcher leaving room for the mini-collapse and right controls.
-	tabCalX, tabPanelX float32 = 136, 190
-	tabY, tabW, tabH   float32 = 20, 48, 20
+	tabCalX, tabPanelX float32 = 128, 174
+	tabY, tabW, tabH   float32 = 20, 42, 20
 
 	// The scrollable content region sits between the fixed header and the
 	// Panel scrollable viewport fills the space below the header down to the card margin.
@@ -358,6 +358,7 @@ func (w *calendarWidget) paintPanelHeader(p gui.Painter) {
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	w.paintTabs(p)
+	w.paintLabButton(p)
 	w.paintMiniButton(p)
 	w.paintRefresh(p)
 	w.paintLock(p)
