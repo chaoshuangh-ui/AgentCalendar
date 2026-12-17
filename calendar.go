@@ -826,7 +826,23 @@ func (w *calendarWidget) paintMiniButton(p gui.Painter) {
 	p.DrawLine(geometry.Point{X: miniX, Y: miniY - 2}, geometry.Point{X: miniX + 3.5, Y: miniY + 1.5}, 1.7, fg)
 }
 
-// paintMiniBar renders the collapsed 416x78 white-blue pill bar.
+// miniDDLShortTitle keeps the mini-bar DDL badge compact and legible even when
+// a deadline carries a long parenthetical description.
+func miniDDLShortTitle(title string) string {
+	s := strings.TrimSpace(title)
+	for _, sep := range []string{"（", "(", "：", ":"} {
+		if idx := strings.Index(s, sep); idx > 0 {
+			s = strings.TrimSpace(s[:idx])
+		}
+	}
+	rs := []rune(s)
+	if len(rs) > 4 {
+		return string(rs[:4])
+	}
+	return s
+}
+
+// paintMiniBar renders the collapsed 400x78 white-blue pill bar.
 func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	m := w.model
 	pill := geometry.Rect(0, 0, miniW, miniH)
@@ -920,9 +936,11 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 					tag = itoa(days) + "d"
 				}
 			}
-			p.FillRoundRect(geometry.Rect(166, 23, 42, 32), 11, bg)
-			text(p, pick.Title+"·"+tag, 168, 23, 38, 32, 8.8,
-				typography.FontWeightSemibold, fg, typography.TextAlignCenter)
+			p.FillRoundRect(geometry.Rect(166, 19, 44, 40), 10, bg)
+			text(p, miniDDLShortTitle(pick.Title), 168, 22, 40, 15, 8.2,
+				typography.FontWeightMedium, fg, typography.TextAlignCenter)
+			text(p, tag, 168, 37, 40, 18, 10.5,
+				typography.FontWeightBold, fg, typography.TextAlignCenter)
 		}
 	}
 	if !hasDDL && wt.Available {

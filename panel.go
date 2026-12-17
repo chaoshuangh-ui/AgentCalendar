@@ -54,6 +54,9 @@ const (
 	deadlineCardY    float32 = deadlineSectionY + 18
 	deadlineCardW    float32 = 344
 	deadlineRowH     float32 = 24
+	deadlineLineH    float32 = 17
+	deadlineTextSize float32 = 11
+	deadlineTextW    float32 = 222
 	deadlineMinCardH float32 = 34
 	deadlineDelX     float32 = 356
 
@@ -78,11 +81,56 @@ const (
 	todoInputW, todoInputH float32 = 344, 24
 )
 
+func deadlineTextLineCount(s string) int {
+	if s == "" || gui.App == nil || gui.App.Typography() == nil {
+		return 1
+	}
+	tl, err := gui.App.Typography().NewTextLayout(s, typography.TextFormat{
+		Font:      typography.FontInfo{Family: "Segoe UI", Size: deadlineTextSize, Weight: typography.FontWeightRegular},
+		WrapMode:  typography.WrapWordChar,
+		TextAlign: typography.TextAlignBegin,
+	}, deadlineTextW, 1e4)
+	if err != nil {
+		return 1
+	}
+	defer tl.Destroy()
+	lines, _ := tl.MeasureMetrics()
+	if len(lines) == 0 {
+		return 1
+	}
+	return len(lines)
+}
+
+func deadlineRowHeight(s string) float32 {
+	n := deadlineTextLineCount(s)
+	if n <= 1 {
+		return deadlineRowH
+	}
+	return float32(n)*deadlineLineH + 10
+}
+
+func computeDeadlineRows(items []deadlineItem) todoRowLayout {
+	r := todoRowLayout{
+		tops:    make([]float32, len(items)),
+		heights: make([]float32, len(items)),
+	}
+	rowStart := deadlineCardY + 6
+	y := rowStart
+	for i, it := range items {
+		h := deadlineRowHeight(it.Title)
+		r.tops[i] = y
+		r.heights[i] = h
+		y += h
+	}
+	r.total = y - rowStart
+	return r
+}
+
 func deadlineCardHeight(items []deadlineItem) float32 {
 	if len(items) == 0 {
 		return deadlineMinCardH
 	}
-	return float32(len(items))*deadlineRowH + 12
+	return computeDeadlineRows(items).total + 12
 }
 
 func todoSectionY(deadlines []deadlineItem) float32 {
@@ -204,8 +252,9 @@ func (w *calendarWidget) panelHitTest(p geometry.Point) int {
 		return hitDeadlineAdd
 	}
 	dls := m.panel.deadlines()
+	dlRows := computeDeadlineRows(dls)
 	for i := range dls {
-		cy := deadlineCardY + 6 + float32(i)*deadlineRowH + deadlineRowH/2
+		cy := todoRowCenterY(dlRows, i)
 		if pointInCircle(cp, deadlineDelX, cy, 9) {
 			return hitDeadlineDel + i
 		}
@@ -722,9 +771,11 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 	}
 
 	now := time.Now()
+	rows := computeDeadlineRows(items)
 	for i, it := range items {
-		rowY := deadlineCardY + 6 + float32(i)*deadlineRowH
-		cy := rowY + deadlineRowH/2
+		rowY := rows.tops[i]
+		rowH := rows.heights[i]
+		cy := rowY + rowH/2
 
 		days, ok := deadlineDaysLeft(it.Date, now)
 		badgeText := it.Date
@@ -749,9 +800,9 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 			}
 		}
 
-		// Accent dot + title
+		// Accent dot + full wrapped title
 		p.FillEllipse(geometry.Point{X: deadlineCardX + 16, Y: cy}, 3, 3, badgeFg)
-		text(p, it.Title, deadlineCardX+26, rowY, 218, deadlineRowH, 11,
+		textWrapped(p, it.Title, deadlineCardX+26, rowY+3, deadlineTextW, rowH-6, deadlineTextSize,
 			typography.FontWeightRegular, graphics.RGB(26, 42, 74), typography.TextAlignBegin)
 
 		// Countdown pill
