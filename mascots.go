@@ -279,11 +279,11 @@ func agentAccentColor(agent string) graphics.Color {
 func agentQuotaColor(agent string) graphics.Color {
 	switch agent {
 	case agentCodex:
-		return graphics.RGB(92, 112, 174) // GPT Dragon steel-indigo
+		return graphics.RGB(74, 118, 188) // GPT Dragon steel-blue
 	case agentAnti:
-		return graphics.RGB(122, 98, 198) // Gemini Cat deep lavender
+		return graphics.RGB(136, 86, 214) // Gemini Cat lavender-violet
 	default:
-		return graphics.RGB(210, 102, 66) // Claude Crab deep coral
+		return graphics.RGB(217, 104, 66) // Claude Crab coral
 	}
 }
 
