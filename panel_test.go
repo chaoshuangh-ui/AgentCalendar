@@ -97,3 +97,23 @@ func TestMiniHitTest(t *testing.T) {
 		t.Errorf("mini drag body hit = %d, want %d", got, hitNone)
 	}
 }
+
+func TestBuildDatePickerGrid(t *testing.T) {
+	// 2026-12-01 is Tuesday -> index 1 in a Monday-first 6x7 grid.
+	cells := buildDatePickerGrid(2026, time.December)
+	if cells[0].Date.Format("2006-01-02") != "2026-11-30" || cells[0].InMonth {
+		t.Errorf("cell[0] = %+v, want 2026-11-30 (InMonth=false)", cells[0])
+	}
+	if cells[1].Date.Format("2006-01-02") != "2026-12-01" || !cells[1].InMonth {
+		t.Errorf("cell[1] = %+v, want 2026-12-01 (InMonth=true)", cells[1])
+	}
+	if cells[31].Date.Format("2006-01-02") != "2026-12-31" || !cells[31].InMonth {
+		t.Errorf("cell[31] = %+v, want 2026-12-31 (InMonth=true)", cells[31])
+	}
+	st := &datePickerState{}
+	st.reset(time.Date(2026, 12, 17, 0, 0, 0, 0, time.Local))
+	st.stepMonth(1)
+	if st.viewYear != 2027 || st.viewMonth != time.January {
+		t.Errorf("stepMonth(+1) = %d-%d, want 2027-1", st.viewYear, st.viewMonth)
+	}
+}

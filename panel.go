@@ -923,6 +923,11 @@ func (w *calendarWidget) openMemoWindow(mode string) {
 		}
 		if win := m.app.FindWindow("memo-input"); win != nil {
 			hwnd := winapi.HWND(win.PlatformWindow().NativeHandle())
+			if mode == memoModeDeadline {
+				resizeMemoWindow(hwnd, memoDeadlineW, memoDeadlineH)
+			} else {
+				resizeMemoWindow(hwnd, memoTodoW, memoTodoH)
+			}
 			forceForeground(hwnd)
 			_ = win.Show()
 			forceForeground(hwnd)
