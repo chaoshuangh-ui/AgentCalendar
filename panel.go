@@ -37,9 +37,9 @@ const (
 	tabY, tabW, tabH   float32 = 20, 48, 20
 
 	// The scrollable content region sits between the fixed header and the
-	// fixed "add task" input at the bottom.
+	// Panel scrollable viewport fills the space below the header down to the card margin.
 	panelContentTop    float32 = 94
-	panelContentBottom float32 = 468
+	panelContentBottom float32 = 504
 	panelViewH         float32 = panelContentBottom - panelContentTop
 	panelScrollStep    float32 = 40
 
@@ -76,9 +76,6 @@ const (
 	scrollTrackW    float32 = 3
 	scrollThumbW    float32 = 8
 	scrollThumbMinH float32 = 28
-
-	todoInputX, todoInputY float32 = 28, 478
-	todoInputW, todoInputH float32 = 344, 24
 )
 
 func deadlineTextLineCount(s string) int {
@@ -260,6 +257,9 @@ func (w *calendarWidget) panelHitTest(p geometry.Point) int {
 		}
 	}
 
+	if pointInRect(cp, 316, todoSectionY(dls)-2, 58, 18) {
+		return hitTodoInput
+	}
 	today := time.Now().Format("2006-01-02")
 	items := m.panel.todayTodos(today)
 	rows := computeTodoRows(items, todoCardTop(dls))
@@ -343,7 +343,6 @@ func (w *calendarWidget) paintPanel(p gui.Painter) {
 	p.Restore()
 
 	// Fixed layers drawn after the clipped content.
-	w.paintTodoInput(p)
 	w.paintScrollControls(p)
 	w.paintWorkTooltip(p)
 }
@@ -827,7 +826,13 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 	dls := w.model.panel.deadlines()
 	secY := todoSectionY(dls)
 	cardTop := todoCardTop(dls)
+	addCol := graphics.RGB(82, 112, 164)
+	if w.hover == hitTodoInput {
+		addCol = graphics.RGB(28, 92, 212)
+	}
 	panelSection(p, "TODO", secY, "")
+	text(p, "+ 添加", 316, secY, 56, 14, 9,
+		typography.FontWeightSemibold, addCol, typography.TextAlignEnd)
 
 	today := time.Now().Format("2006-01-02")
 	items := w.model.panel.todayTodos(today)
@@ -837,7 +842,7 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 	p.DrawRoundRect(geometry.Rect(todoCardX, cardTop, todoCardW, h), 16, 1, graphics.RGBA(198, 216, 242, 230))
 
 	if len(items) == 0 {
-		text(p, "还没有任务，点击下面添加", todoCardX+16, cardTop+24, todoCardW-32, h-48, 12,
+		text(p, "暂无待办 · 点击右上角 + 添加", todoCardX+16, cardTop+24, todoCardW-32, h-48, 10.5,
 			typography.FontWeightRegular, graphics.RGB(116, 134, 164), typography.TextAlignCenter)
 	}
 
@@ -878,26 +883,6 @@ func (w *calendarWidget) paintTodos(p gui.Painter) {
 		text(p, "×", todoDelX-9, cy-9, 18, 18, 14,
 			typography.FontWeightRegular, delFg, typography.TextAlignCenter)
 	}
-}
-
-func (w *calendarWidget) paintTodoInput(p gui.Painter) {
-	inputBg := graphics.RGBA(238, 245, 255, 240)
-	inputEdge := graphics.RGB(186, 208, 240)
-	if w.hover == hitTodoInput {
-		inputBg = graphics.RGBA(224, 237, 254, 255)
-		inputEdge = graphics.RGB(112, 162, 236)
-	}
-	p.FillRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH), 8, inputBg)
-	p.DrawRoundRect(geometry.Rect(todoInputX, todoInputY, todoInputW, todoInputH), 8, 1, inputEdge)
-	hint := "+  点击输入新任务"
-	if w.todoInputActive {
-		hint = w.todoInputText
-		if hint == "" {
-			hint = "输入中..."
-		}
-	}
-	text(p, hint, todoInputX+12, todoInputY, todoInputW-24, todoInputH, 11,
-		typography.FontWeightRegular, colorRGB(w.todoInputActive, 20, 34, 62, 92, 114, 150), typography.TextAlignBegin)
 }
 
 // beginTodoInput opens the standalone, activatable input window. A separate

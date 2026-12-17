@@ -8,13 +8,9 @@ import (
 )
 
 func TestPanelLayoutFitsInsideCard(t *testing.T) {
-	if todoInputY+todoInputH > winH-12 {
-		t.Errorf("todo input bottom %.0f exceeds safe card bottom %.0f (winH=%.0f)",
-			todoInputY+todoInputH, winH-12, winH)
-	}
-	if panelContentBottom >= todoInputY {
-		t.Errorf("scrollable viewport bottom %.0f overlaps todo input top %.0f",
-			panelContentBottom, todoInputY)
+	if panelContentBottom > winH-12 {
+		t.Errorf("scrollable viewport bottom %.0f exceeds safe card bottom %.0f (winH=%.0f)",
+			panelContentBottom, winH-12, winH)
 	}
 	emptyTop := todoCardTop(nil)
 	if emptyTop <= deadlineCardY+deadlineMinCardH {
