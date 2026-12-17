@@ -271,7 +271,7 @@ func (w *calendarWidget) paintLabSleepExpanded(p gui.Painter, phase float64) {
 	w.paintLock(p)
 
 	// Live clock + prominent "实验中" status pill (icon + label centered as one unit).
-	text(p, now.Format("15:04"), 28, 62, 344, 42, 32,
+	text(p, now.Format("15:04"), 28, 66, 344, 36, 26,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignCenter)
 
 	elapsed := formatLabElapsed(now.Sub(m.labSince))

@@ -354,7 +354,7 @@ func (w *calendarWidget) paintPanelHeader(p gui.Painter) {
 
 	now := time.Now()
 	dateLabel := itoa(int(now.Month())) + "月" + itoa(now.Day()) + "日  周" + shortWeekday(now)
-	text(p, dateLabel, contentX, 44, 280, 32, 21,
+	text(p, dateLabel, contentX, 52, 280, 28, 16,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	w.paintTabs(p)
@@ -495,7 +495,7 @@ func (w *calendarWidget) paintWeather(p gui.Painter, wt weatherData) {
 	}
 
 	// Show the live clock, not the time the HTTP request happened.
-	text(p, time.Now().Format("15:04"), weatherCardX+16, weatherCardY+14, 150, 40, 29,
+	text(p, time.Now().Format("15:04"), weatherCardX+16, weatherCardY+14, 150, 40, 24,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	cond := wt.Desc
@@ -532,7 +532,7 @@ func (w *calendarWidget) paintWork(p gui.Painter, sec int64, hist map[string]int
 
 	text(p, "今日工作", workCardX+16, workCardY+8, 120, 14, 9,
 		typography.FontWeightRegular, graphics.RGB(98, 118, 150), typography.TextAlignBegin)
-	text(p, formatDuration(sec), workCardX+16, workCardY+22, 200, 30, 23,
+	text(p, formatDuration(sec), workCardX+16, workCardY+23, 200, 28, 20,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 
 	sedSec := int64(0)

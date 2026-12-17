@@ -264,13 +264,13 @@ func (w *calendarWidget) paintDashHeader(p gui.Painter) {
 	text(p, "AGENTCALENDAR", contentX+8, 20, 86, 20, 7.5,
 		typography.FontWeightSemibold, graphics.RGB(74, 96, 134), typography.TextAlignBegin)
 	w.paintTabs(p)
-	text(p, "TOKEN ANALYTICS", contentX, 44, 280, 32, 21,
+	text(p, "TOKEN ANALYTICS", contentX, 52, 230, 28, 16,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignBegin)
 	if m.refreshing {
-		text(p, "刷新中...", 250, 52, 122, 20, 8.5,
+		text(p, "刷新中...", 250, 52, 122, 28, 8.5,
 			typography.FontWeightMedium, graphics.RGB(37, 112, 232), typography.TextAlignEnd)
 	} else if !m.lastRefresh.IsZero() {
-		text(p, "更新 "+m.lastRefresh.Format("15:04:05"), 250, 52, 122, 20, 8.5,
+		text(p, "更新 "+m.lastRefresh.Format("15:04:05"), 250, 52, 122, 28, 8.5,
 			typography.FontWeightRegular, graphics.RGB(116, 134, 164), typography.TextAlignEnd)
 	}
 	w.paintLabButton(p)
