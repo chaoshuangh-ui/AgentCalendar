@@ -113,3 +113,25 @@ func TestBuildDatePickerGrid(t *testing.T) {
 		t.Errorf("stepMonth(+1) = %d-%d, want 2027-1", st.viewYear, st.viewMonth)
 	}
 }
+
+func TestDeadlineBadgeColorRamp(t *testing.T) {
+	_, fg1 := deadlineBadgeColors(1, true)
+	_, fg2 := deadlineBadgeColors(2, true)
+	_, fg3 := deadlineBadgeColors(3, true)
+	_, fg5 := deadlineBadgeColors(5, true)
+	_, fg10 := deadlineBadgeColors(10, true)
+
+	// 1-3d red ramp should deepen (lower R/G/B brightness) as days decrease.
+	r1, _, _, _ := fg1.RGBA()
+	r2, _, _, _ := fg2.RGBA()
+	r3, _, _, _ := fg3.RGBA()
+	if !(r1 < r2 && r2 < r3) {
+		t.Errorf("expected 1d..3d red ramp to darken as days decrease: r1=%d r2=%d r3=%d", r1>>8, r2>>8, r3>>8)
+	}
+	// 4-7d orange vs >7d blue should be distinct hues.
+	r5, _, b5, _ := fg5.RGBA()
+	r10, _, b10, _ := fg10.RGBA()
+	if !(r5 > b5 && b10 > r10) {
+		t.Errorf("expected 5d orange (R>B) and 10d blue (B>R), got 5d=(%d,%d) 10d=(%d,%d)", r5>>8, b5>>8, r10>>8, b10>>8)
+	}
+}

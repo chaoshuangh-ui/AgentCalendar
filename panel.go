@@ -750,6 +750,48 @@ func (w *calendarWidget) paintScrollControls(p gui.Painter) {
 	p.FillRoundRect(rail, 4, graphics.RGB(112, 156, 230))
 }
 
+// deadlineBadgeColors maps remaining days to a clear urgency ramp shared by
+// the PNL deadlines card and the mini pill bar:
+//   - <=0d: deepest crimson
+//   - 1-3d: red ramp (deepening as days decrease: 3d light -> 2d mid -> 1d deep)
+//   - 4-7d: orange ramp (6-7d warm amber -> 4-5d deeper orange)
+//   - >7d:  calm cobalt blue
+func deadlineBadgeColors(days int, ok bool) (bg, fg graphics.Color) {
+	if !ok {
+		return graphics.RGBA(230, 241, 255, 255), graphics.RGB(32, 98, 214)
+	}
+	switch {
+	case days <= 0:
+		return graphics.RGBA(252, 210, 216, 255), graphics.RGB(160, 20, 38)
+	case days == 1:
+		return graphics.RGBA(254, 218, 224, 255), graphics.RGB(184, 28, 46)
+	case days == 2:
+		return graphics.RGBA(254, 228, 232, 255), graphics.RGB(210, 48, 66)
+	case days == 3:
+		return graphics.RGBA(255, 238, 240, 255), graphics.RGB(228, 78, 92)
+	case days <= 5:
+		return graphics.RGBA(255, 236, 214, 255), graphics.RGB(204, 92, 18)
+	case days <= 7:
+		return graphics.RGBA(255, 244, 224, 255), graphics.RGB(218, 126, 24)
+	default:
+		return graphics.RGBA(230, 241, 255, 255), graphics.RGB(32, 98, 214)
+	}
+}
+
+func deadlineTagText(days int, ok bool, fallback string) string {
+	if !ok {
+		return fallback
+	}
+	switch {
+	case days < 0:
+		return fmt.Sprintf("超%dd", -days)
+	case days == 0:
+		return "今天"
+	default:
+		return fmt.Sprintf("%dd", days)
+	}
+}
+
 func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 	addCol := graphics.RGB(82, 112, 164)
 	if w.hover == hitDeadlineAdd {
@@ -778,27 +820,8 @@ func (w *calendarWidget) paintDeadlines(p gui.Painter) {
 		cy := rowY + rowH/2
 
 		days, ok := deadlineDaysLeft(it.Date, now)
-		badgeText := it.Date
-		badgeBg := graphics.RGBA(230, 240, 255, 255)
-		badgeFg := graphics.RGB(32, 98, 214)
-		if ok {
-			switch {
-			case days < 0:
-				badgeText = fmt.Sprintf("超%dd", -days)
-				badgeBg = graphics.RGBA(254, 232, 234, 255)
-				badgeFg = graphics.RGB(196, 52, 66)
-			case days == 0:
-				badgeText = "今天"
-				badgeBg = graphics.RGBA(255, 238, 222, 255)
-				badgeFg = graphics.RGB(204, 92, 28)
-			case days <= 7:
-				badgeText = fmt.Sprintf("%dd", days)
-				badgeBg = graphics.RGBA(255, 244, 224, 255)
-				badgeFg = graphics.RGB(186, 112, 22)
-			default:
-				badgeText = fmt.Sprintf("%dd", days)
-			}
-		}
+		badgeText := deadlineTagText(days, ok, it.Date)
+		badgeBg, badgeFg := deadlineBadgeColors(days, ok)
 
 		// Accent dot + full wrapped title
 		p.FillEllipse(geometry.Point{X: deadlineCardX + 16, Y: cy}, 3, 3, badgeFg)

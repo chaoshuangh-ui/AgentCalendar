@@ -51,6 +51,8 @@ const (
 	zoomLabelH                   float32 = 12
 
 	// Mini pill bar button positions (in 400x78 design space matching winW).
+	miniDDLX, miniDDLY       float32 = 144, 18
+	miniDDLW, miniDDLH       float32 = 58, 42
 	miniAgentX, miniAgentY   float32 = 206, 6
 	miniAgentW, miniAgentH   float32 = 132, 66
 	miniLockX, miniLockY     float32 = 353, 39
@@ -85,6 +87,7 @@ const (
 	hitMini      = 9
 	hitMiniAgent = 10
 	hitLabMode   = 11
+	hitMiniDDL   = 12
 	hitDayMin    = 100
 	hitLabPetMin = 2000 // 2000 + pet index (0..2)
 )
@@ -97,6 +100,7 @@ type appModel struct {
 	locked      bool          // when true, the window cannot be dragged
 	mini        bool          // when true, collapsed into 400x78 mini pill bar
 	miniAgent   string        // "" = auto-detect active agent; otherwise Codex/Antigravity/TeamoRouter
+	miniDDLOff  int           // manual click offset added to 4s auto-rotation of mini DDL badge
 	labMode     bool          // when true, sleep mode ("实验中") with 3 pixel pets roaming
 	labSince    time.Time     // when current lab sleep session started
 	labPlay     labPlayground // autonomous pixel-pet playground state
@@ -324,6 +328,9 @@ func (m *appModel) hitTest(widgetPos geometry.Point, popupOpen bool) int {
 		if pointInRect(dp, miniAgentX, miniAgentY, miniAgentW, miniAgentH) {
 			return hitMiniAgent
 		}
+		if m.panel != nil && len(m.panel.deadlines()) > 1 && pointInRect(dp, miniDDLX, miniDDLY, miniDDLW, miniDDLH) {
+			return hitMiniDDL
+		}
 		return hitNone
 	}
 
@@ -510,6 +517,8 @@ func (v *calendarView) Mount(ui.BuildContext) gui.Widget {
 			m.labPlay.poke(a-hitLabPetMin, time.Now())
 		case a == hitMini:
 			w.toggleMini()
+		case a == hitMiniDDL:
+			m.miniDDLOff++
 		case a == hitMiniAgent:
 			next := agentCycleOrder[0]
 			for i, name := range agentCycleOrder {
@@ -934,48 +943,61 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 		p.FillRoundRect(geometry.Rect(82, 47, fw, 5), 2.5, dotCol)
 	}
 
-	// Open middle zone: either a spacious two-line DDL badge (when deadlines
-	// exist; the pet already wears today's weather gear) or weather icon + temp.
+	// Open middle zone: either a spacious two-line DDL badge (auto-rotating
+	// every 4s and clickable when multiple DDLs exist; the pet already wears
+	// today's weather gear) or weather icon + temp.
 	hasDDL := false
 	if m.panel != nil {
 		dls := m.panel.deadlines()
 		if len(dls) > 0 {
 			hasDDL = true
 			now := time.Now()
-			pick := dls[0]
-			for _, it := range dls {
-				if d, ok := deadlineDaysLeft(it.Date, now); ok && d >= 0 {
-					pick = it
-					break
-				}
+			idx := (int(now.Unix()/4) + m.miniDDLOff) % len(dls)
+			if idx < 0 {
+				idx += len(dls)
 			}
+			pick := dls[idx]
 			days, ok := deadlineDaysLeft(pick.Date, now)
-			tag := pick.Date
-			bg := graphics.RGBA(230, 240, 255, 255)
-			fg := graphics.RGB(32, 98, 214)
-			if ok {
-				switch {
-				case days < 0:
-					tag = "超" + itoa(-days) + "d"
-					bg = graphics.RGBA(254, 232, 234, 255)
-					fg = graphics.RGB(196, 52, 66)
-				case days == 0:
-					tag = "今天"
-					bg = graphics.RGBA(255, 238, 222, 255)
-					fg = graphics.RGB(204, 92, 28)
-				case days <= 7:
-					tag = itoa(days) + "d"
-					bg = graphics.RGBA(255, 244, 224, 255)
-					fg = graphics.RGB(186, 112, 22)
-				default:
-					tag = itoa(days) + "d"
+			tag := deadlineTagText(days, ok, pick.Date)
+			bg, fg := deadlineBadgeColors(days, ok)
+
+			p.FillRoundRect(geometry.Rect(miniDDLX, miniDDLY, miniDDLW, miniDDLH), 12, bg)
+			if len(dls) > 1 && w.hover == hitMiniDDL {
+				p.DrawRoundRect(geometry.Rect(miniDDLX, miniDDLY, miniDDLW, miniDDLH), 12, 1.1, fg)
+			}
+			titleY := miniDDLY + 3
+			tagY := miniDDLY + 20
+			if len(dls) > 1 {
+				titleY = miniDDLY + 2
+				tagY = miniDDLY + 17
+			}
+			text(p, miniDDLShortTitle(pick.Title), miniDDLX+3, titleY, miniDDLW-6, 15, 8.6,
+				typography.FontWeightMedium, fg, typography.TextAlignCenter)
+			text(p, tag, miniDDLX+3, tagY, miniDDLW-6, 16, 10.8,
+				typography.FontWeightBold, fg, typography.TextAlignCenter)
+
+			// Tiny carousel indicator dots when multiple DDLs alternate.
+			if len(dls) > 1 {
+				dotCount := len(dls)
+				if dotCount > 5 {
+					dotCount = 5
+				}
+				activeDot := idx % dotCount
+				gap := float32(6)
+				startX := miniDDLX + miniDDLW/2 - float32(dotCount-1)*gap/2
+				dotY := miniDDLY + miniDDLH - 4.2
+				r, g, b, _ := fg.RGBA()
+				dimCol := graphics.RGBA(byte(r>>8), byte(g>>8), byte(b>>8), 85)
+				for di := 0; di < dotCount; di++ {
+					dc := dimCol
+					rad := float32(1.4)
+					if di == activeDot {
+						dc = fg
+						rad = 1.9
+					}
+					p.FillEllipse(geometry.Point{X: startX + float32(di)*gap, Y: dotY}, rad, rad, dc)
 				}
 			}
-			p.FillRoundRect(geometry.Rect(144, 18, 58, 42), 12, bg)
-			text(p, miniDDLShortTitle(pick.Title), 147, 21, 52, 16, 8.8,
-				typography.FontWeightMedium, fg, typography.TextAlignCenter)
-			text(p, tag, 147, 38, 52, 18, 11,
-				typography.FontWeightBold, fg, typography.TextAlignCenter)
 		}
 	}
 	if !hasDDL && wt.Available {
