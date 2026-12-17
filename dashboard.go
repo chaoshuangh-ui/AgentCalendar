@@ -49,9 +49,9 @@ var dashRangeNames = [2]string{"近 7 天", "近 30 天"}
 var dashServiceOrder = []string{"TeamoRouter", "Codex", "Antigravity"}
 
 var dashServiceColors = map[string]graphics.Color{
-	"TeamoRouter": graphics.RGB(198, 62, 24),  // burnt terracotta orange
-	"Codex":       graphics.RGB(238, 120, 22), // vivid tangerine orange
-	"Antigravity": graphics.RGB(214, 158, 14), // deep amber gold
+	"TeamoRouter": graphics.RGB(118, 46, 214), // vivid deep violet
+	"Codex":       graphics.RGB(234, 102, 16), // vivid tangerine orange
+	"Antigravity": graphics.RGB(12, 142, 92),  // vivid emerald green
 }
 
 // Model-family colours are only used inside the click tooltip now.
