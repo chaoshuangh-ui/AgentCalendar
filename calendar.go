@@ -88,6 +88,7 @@ const (
 	hitMiniAgent = 10
 	hitLabMode   = 11
 	hitMiniDDL   = 12
+	hitLabReset  = 13
 	hitDayMin    = 100
 	hitLabPetMin = 2000 // 2000 + pet index (0..2)
 )
@@ -95,16 +96,17 @@ const (
 // appModel is the shared, mutable state. GUI callbacks are the only writers.
 type appModel struct {
 	data        *AppData
-	monthIdx    int           // 0 = current month, larger = older
-	selected    int           // -1 = no popup, otherwise day index in current month
-	locked      bool          // when true, the window cannot be dragged
-	mini        bool          // when true, collapsed into 400x78 mini pill bar
-	miniAgent   string        // "" = auto-detect active agent; otherwise Codex/Antigravity/TeamoRouter
-	miniDDLOff  int           // manual click offset added to 4s auto-rotation of mini DDL badge
-	labMode     bool          // when true, sleep mode ("实验中") with 3 pixel pets roaming
-	labSince    time.Time     // when current lab sleep session started
-	labPlay     labPlayground // autonomous pixel-pet playground state
-	winX        int           // saved window position (screen coordinates), -1 = default
+	monthIdx    int                 // 0 = current month, larger = older
+	selected    int                 // -1 = no popup, otherwise day index in current month
+	locked      bool                // when true, the window cannot be dragged
+	mini        bool                // when true, collapsed into 400x78 mini pill bar
+	miniAgent   string              // "" = auto-detect active agent; otherwise Codex/Antigravity/TeamoRouter
+	miniDDLOff  int                 // manual click offset added to 4s auto-rotation of mini DDL badge
+	labMode     bool                // when true, sleep mode ("实验中") with 3 pixel pets roaming
+	labSince    time.Time           // when current lab sleep session started
+	labPlay     labPlayground       // autonomous pixel-pet playground state
+	keepAwake   keepAwakeController // holds ES_SYSTEM_REQUIRED while lab mode is active
+	winX        int                 // saved window position (screen coordinates), -1 = default
 	winY        int
 	widget      *calendarWidget
 	hwnd        winapi.HWND
@@ -507,12 +509,9 @@ func (v *calendarView) Mount(ui.BuildContext) gui.Widget {
 		case a == hitClose:
 			m.selected = -1
 		case a == hitLabMode:
-			m.labMode = !m.labMode
-			if m.labMode {
-				m.labSince = time.Now()
-				m.labPlay.ensureInit(m.labSince)
-				m.selected = -1
-			}
+			m.setLabModeState(!m.labMode, time.Now())
+		case a == hitLabReset:
+			m.resetLabTimer(time.Now())
 		case a >= hitLabPetMin && a < hitLabPetMin+3:
 			m.labPlay.poke(a-hitLabPetMin, time.Now())
 		case a == hitMini:

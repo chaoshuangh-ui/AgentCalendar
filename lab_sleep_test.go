@@ -48,4 +48,36 @@ func TestLabHitTest(t *testing.T) {
 	if got := m.hitTest(geometry.Point{X: miniLabExitX, Y: miniLabExitY}, false); got != hitLabMode {
 		t.Errorf("mini lab exit hit = %d, want %d", got, hitLabMode)
 	}
+
+	m.mini = false
+	if got := m.hitTest(geometry.Point{X: labResetX + 20, Y: labResetY + 12}, false); got != hitLabReset {
+		t.Errorf("reset button hit = %d, want %d", got, hitLabReset)
+	}
+}
+
+func TestLabContinuousElapsedAndReset(t *testing.T) {
+	t0 := time.Date(2026, 12, 19, 13, 30, 0, 0, time.Local)
+	ld := labData{}
+
+	// First session: run 10 minutes then exit.
+	ld.Active = true
+	ld.StartedAt = t0.Unix()
+	if got := labElapsedFromData(ld, t0.Add(10*time.Minute)); got != 10*time.Minute {
+		t.Fatalf("after 10m running = %v, want 10m", got)
+	}
+
+	// Simulate pausing after 10 minutes and waiting 30 minutes idle.
+	ld.ElapsedSec += int64((10 * time.Minute).Seconds())
+	ld.Active = false
+	ld.StartedAt = 0
+	if got := labElapsedFromData(ld, t0.Add(40*time.Minute)); got != 10*time.Minute {
+		t.Fatalf("while paused = %v, want 10m", got)
+	}
+
+	// Second session resumes from 10m and runs another 25m (including simulated PC sleep).
+	ld.Active = true
+	ld.StartedAt = t0.Add(40 * time.Minute).Unix()
+	if got := labElapsedFromData(ld, t0.Add(65*time.Minute)); got != 35*time.Minute {
+		t.Fatalf("after resumed 25m = %v, want 35m", got)
+	}
 }

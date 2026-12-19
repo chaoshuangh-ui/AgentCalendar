@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"runtime"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/golang-gui/goui/core/geometry"
@@ -20,13 +23,211 @@ const (
 	labStageX, labStageY float32 = 28, 204
 	labStageW, labStageH float32 = 344, 240
 
-	// Wake button at the bottom of expanded lab-sleep mode.
-	labWakeX, labWakeY float32 = 122, 464
-	labWakeW, labWakeH float32 = 156, 32
+	// Bottom buttons in expanded lab-sleep mode: wake + reset timer.
+	labWakeX, labWakeY   float32 = 76, 464
+	labWakeW, labWakeH   float32 = 160, 32
+	labResetX, labResetY float32 = 246, 464
+	labResetW, labResetH float32 = 78, 32
 
 	// Mini-bar lab-sleep exit button (placed left of lock & expand).
 	miniLabExitX, miniLabExitY float32 = 328, 39
+
+	// Win32 SetThreadExecutionState flags to keep the system awake (screen may
+	// still turn off) while experimental timing is active.
+	esContinuous     uint32 = 0x80000000
+	esSystemRequired uint32 = 0x00000001
 )
+
+// ---- persisted continuous lab timer ----
+
+func labElapsedFromData(ld labData, now time.Time) time.Duration {
+	total := ld.ElapsedSec
+	if ld.Active && ld.StartedAt > 0 {
+		diff := now.Unix() - ld.StartedAt
+		if diff > 0 {
+			total += diff
+		}
+	}
+	if total < 0 {
+		total = 0
+	}
+	return time.Duration(total) * time.Second
+}
+
+func (s *panelState) labState() labData {
+	if s == nil {
+		return labData{}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.data.Lab
+}
+
+func (s *panelState) setLabActive(active bool, now time.Time) labData {
+	if s == nil {
+		return labData{}
+	}
+	s.mu.Lock()
+	ld := s.data.Lab
+	if active {
+		if !ld.Active {
+			ld.Active = true
+			ld.StartedAt = now.Unix()
+		}
+	} else {
+		if ld.Active && ld.StartedAt > 0 {
+			if diff := now.Unix() - ld.StartedAt; diff > 0 {
+				ld.ElapsedSec += diff
+			}
+		}
+		ld.Active = false
+		ld.StartedAt = 0
+	}
+	s.data.Lab = ld
+	s.mu.Unlock()
+	s.save()
+	return ld
+}
+
+func (s *panelState) resetLabElapsed(now time.Time) labData {
+	if s == nil {
+		return labData{}
+	}
+	s.mu.Lock()
+	ld := s.data.Lab
+	ld.ElapsedSec = 0
+	if ld.Active {
+		ld.StartedAt = now.Unix()
+	} else {
+		ld.StartedAt = 0
+	}
+	s.data.Lab = ld
+	s.mu.Unlock()
+	s.save()
+	return ld
+}
+
+func (m *appModel) currentLabElapsed(now time.Time) time.Duration {
+	if m.panel != nil {
+		return labElapsedFromData(m.panel.labState(), now)
+	}
+	if !m.labSince.IsZero() {
+		return now.Sub(m.labSince)
+	}
+	return 0
+}
+
+func (m *appModel) setLabModeState(active bool, now time.Time) {
+	m.labMode = active
+	if m.panel != nil {
+		ld := m.panel.setLabActive(active, now)
+		if active && ld.StartedAt > 0 {
+			m.labSince = time.Unix(ld.StartedAt, 0)
+		} else {
+			m.labSince = time.Time{}
+		}
+	} else if active {
+		m.labSince = now
+	}
+	if active {
+		m.labPlay.ensureInit(now)
+		m.selected = -1
+	}
+	m.keepAwake.Set(active)
+}
+
+func (m *appModel) resetLabTimer(now time.Time) {
+	if m.panel != nil {
+		ld := m.panel.resetLabElapsed(now)
+		if ld.StartedAt > 0 {
+			m.labSince = time.Unix(ld.StartedAt, 0)
+		} else {
+			m.labSince = time.Time{}
+		}
+	} else if m.labMode {
+		m.labSince = now
+	}
+}
+
+// ---- Windows keep-awake controller (dedicated locked OS thread) ----
+
+// keepAwakeController holds ES_CONTINUOUS | ES_SYSTEM_REQUIRED on a single
+// locked OS thread so Windows won't auto-sleep while an experiment is running.
+// Display power-off still works normally because ES_DISPLAY_REQUIRED is omitted.
+type keepAwakeController struct {
+	once sync.Once
+	ch   chan bool
+	stop chan struct{}
+	done chan struct{}
+}
+
+func (k *keepAwakeController) ensureStarted() {
+	k.once.Do(func() {
+		k.ch = make(chan bool, 4)
+		k.stop = make(chan struct{})
+		k.done = make(chan struct{})
+		go func() {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			defer close(k.done)
+
+			proc := syscall.NewLazyDLL("kernel32.dll").NewProc("SetThreadExecutionState")
+			apply := func(on bool) {
+				flags := esContinuous
+				if on {
+					flags |= esSystemRequired
+				}
+				_, _, _ = proc.Call(uintptr(flags))
+			}
+			defer apply(false)
+
+			for {
+				select {
+				case <-k.stop:
+					return
+				case on := <-k.ch:
+					apply(on)
+				}
+			}
+		}()
+	})
+}
+
+func (k *keepAwakeController) Set(on bool) {
+	if k == nil {
+		return
+	}
+	k.ensureStarted()
+	select {
+	case k.ch <- on:
+	default:
+		// Replace any queued stale transition with the latest state.
+		select {
+		case <-k.ch:
+		default:
+		}
+		select {
+		case k.ch <- on:
+		default:
+		}
+	}
+}
+
+func (k *keepAwakeController) Close() {
+	if k == nil || k.stop == nil {
+		return
+	}
+	select {
+	case <-k.stop:
+		return
+	default:
+		close(k.stop)
+	}
+	select {
+	case <-k.done:
+	case <-time.After(time.Second):
+	}
+}
 
 type labPetAction int
 
@@ -274,7 +475,7 @@ func (w *calendarWidget) paintLabSleepExpanded(p gui.Painter, phase float64) {
 	text(p, now.Format("15:04"), 28, 66, 344, 36, 26,
 		typography.FontWeightSemibold, graphics.RGB(20, 34, 62), typography.TextAlignCenter)
 
-	elapsed := formatLabElapsed(now.Sub(m.labSince))
+	elapsed := formatLabElapsed(m.currentLabElapsed(now))
 	pillText := "实验中 · " + elapsed
 	tw := textWidth(pillText, 12, typography.FontWeightSemibold)
 	if tw < 80 {
@@ -294,7 +495,7 @@ func (w *calendarWidget) paintLabSleepExpanded(p gui.Painter, phase float64) {
 	text(p, pillText, startX+18, pillY, tw+6, 30, 12,
 		typography.FontWeightSemibold, graphics.RGB(28, 86, 198), typography.TextAlignBegin)
 
-	text(p, "实验中 · 像素伙伴留守活动中（点击宠物互动）", 28, 156, 344, 18, 10,
+	text(p, "实验防休眠运行中 · 像素伙伴留守（点击互动）", 28, 156, 344, 18, 10,
 		typography.FontWeightRegular, graphics.RGB(94, 114, 146), typography.TextAlignCenter)
 
 	// Pixel pet playground stage (translucent frosted white-blue card).
@@ -337,7 +538,7 @@ func (w *calendarWidget) paintLabSleepExpanded(p gui.Painter, phase float64) {
 		}
 	}
 
-	// Wake-up button at the bottom.
+	// Wake-up and reset-timer buttons at the bottom.
 	wakeBg := graphics.RGBA(37, 112, 232, 240)
 	if w.hover == hitLabMode {
 		wakeBg = graphics.RGBA(26, 94, 212, 255)
@@ -345,6 +546,16 @@ func (w *calendarWidget) paintLabSleepExpanded(p gui.Painter, phase float64) {
 	p.FillRoundRect(geometry.Rect(labWakeX, labWakeY, labWakeW, labWakeH), 16, wakeBg)
 	text(p, "结束实验 · 唤醒窗口", labWakeX, labWakeY, labWakeW, labWakeH, 11,
 		typography.FontWeightSemibold, graphics.RGB(255, 255, 255), typography.TextAlignCenter)
+
+	resetBg := graphics.RGBA(230, 239, 252, 245)
+	resetFg := graphics.RGB(64, 88, 132)
+	if w.hover == hitLabReset {
+		resetBg = graphics.RGBA(212, 228, 252, 255)
+		resetFg = graphics.RGB(28, 86, 198)
+	}
+	p.FillRoundRect(geometry.Rect(labResetX, labResetY, labResetW, labResetH), 16, resetBg)
+	text(p, "重置计时", labResetX, labResetY, labResetW, labResetH, 10.5,
+		typography.FontWeightSemibold, resetFg, typography.TextAlignCenter)
 }
 
 // paintLabSleepMini renders the 400x78 mini pill bar in "实验中" sleep mode:
@@ -379,7 +590,7 @@ func (w *calendarWidget) paintLabSleepMini(p gui.Painter, phase float64) {
 	paintLabFlaskIcon(p, miniStartX+5, 30, 0.95, graphics.RGB(32, 98, 214))
 	text(p, "实验中", miniStartX+15, 21, miniTw+4, 18, 11,
 		typography.FontWeightBold, graphics.RGB(28, 86, 198), typography.TextAlignBegin)
-	text(p, formatLabElapsed(now.Sub(m.labSince)), 27, 41, 82, 16, 10,
+	text(p, formatLabElapsed(m.currentLabElapsed(now)), 27, 41, 82, 16, 10,
 		typography.FontWeightSemibold, graphics.RGB(72, 102, 152), typography.TextAlignCenter)
 
 	// Middle playground: all three pixel pets roaming together.
@@ -471,6 +682,9 @@ func (m *appModel) labHitTest(dp geometry.Point) int {
 	}
 	if pointInCircle(dp, labX, labY, labR+3) || pointInRect(dp, labWakeX, labWakeY, labWakeW, labWakeH) {
 		return hitLabMode
+	}
+	if pointInRect(dp, labResetX, labResetY, labResetW, labResetH) {
+		return hitLabReset
 	}
 	if pointInCircle(dp, miniX, miniY, miniR+3) {
 		return hitMini

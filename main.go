@@ -81,6 +81,16 @@ func main() {
 		model.data = d
 	}
 	model.panel = newPanelState()
+	if ld := model.panel.labState(); ld.Active {
+		model.labMode = true
+		if ld.StartedAt > 0 {
+			model.labSince = time.Unix(ld.StartedAt, 0)
+		} else {
+			model.labSince = time.Now()
+		}
+		model.labPlay.ensureInit(time.Now())
+		model.keepAwake.Set(true)
+	}
 	refreshStop := make(chan struct{})
 	model.refreshStop = refreshStop
 
@@ -321,8 +331,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Stop the background loops and let the tracker flush a final snapshot
-	// before the process exits.
+	// Release Windows keep-awake state and let the tracker flush before exit.
+	model.keepAwake.Close()
 	close(refreshStop)
 	if model.trackerStop != nil {
 		close(model.trackerStop)

@@ -56,10 +56,17 @@ type weatherLoc struct {
 	Lon  float64 `json:"lon"`
 }
 
+type labData struct {
+	ElapsedSec int64 `json:"elapsed_sec,omitempty"` // accumulated seconds from previous sessions
+	Active     bool  `json:"active,omitempty"`      // whether "实验中" mode is currently running
+	StartedAt  int64 `json:"started_at,omitempty"`  // unix seconds when the active session started
+}
+
 type panelData struct {
 	Todos      []todoItem     `json:"todos"`
 	Deadlines  []deadlineItem `json:"deadlines,omitempty"`
 	Work       workData       `json:"work"`
+	Lab        labData        `json:"lab,omitempty"`
 	WeatherLoc weatherLoc     `json:"weather_loc"`
 }
 
