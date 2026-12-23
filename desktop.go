@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"sync"
 	"syscall"
 	"time"
@@ -14,12 +15,16 @@ import (
 var (
 	user32   = syscall.NewLazyDLL("user32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
+	gdi32    = syscall.NewLazyDLL("gdi32.dll")
 
 	procFindWindowW         = user32.NewProc("FindWindowW")
 	procFindWindowExW       = user32.NewProc("FindWindowExW")
 	procEnumWindows         = user32.NewProc("EnumWindows")
 	procSendMessageTimeoutW = user32.NewProc("SendMessageTimeoutW")
 	procGetParent           = user32.NewProc("GetParent")
+	procSetWindowRgn        = user32.NewProc("SetWindowRgn")
+	procCreateRoundRectRgn  = gdi32.NewProc("CreateRoundRectRgn")
+	procDeleteObject        = gdi32.NewProc("DeleteObject")
 	procGetLastInputInfo    = user32.NewProc("GetLastInputInfo")
 	procGetTickCount        = kernel32.NewProc("GetTickCount")
 )
@@ -184,6 +189,33 @@ const (
 	hwndNoTopMost = ^winapi.HWND(1)
 )
 
+// applyWindowRegion clips the native HWND to the exact rounded-rectangle
+// outline of the card (both WS_CHILD on WorkerW and WS_POPUP topmost),
+// preventing Windows from showing square corners outside the painted arc.
+func applyWindowRegion(hwnd winapi.HWND, mini bool, w, h int) {
+	if hwnd == 0 || w <= 0 || h <= 0 {
+		return
+	}
+	designR := float32(22)
+	designW := winW
+	if mini {
+		designR = 30
+		designW = miniW
+	}
+	dia := int32(math.Round(float64(designR * 2 * float32(w) / designW)))
+	if dia < 2 {
+		dia = 2
+	}
+	rgn, _, _ := procCreateRoundRectRgn.Call(0, 0, uintptr(w+1), uintptr(h+1), uintptr(dia), uintptr(dia))
+	if rgn == 0 {
+		return
+	}
+	ok, _, _ := procSetWindowRgn.Call(uintptr(hwnd), rgn, 1)
+	if ok == 0 {
+		_, _, _ = procDeleteObject.Call(rgn)
+	}
+}
+
 // applyWindowLayer switches the widget between an always-on-top floating pill
 // (topmost=true, detached from WorkerW so it stays visible above all apps) and
 // a desktop-layer widget (topmost=false, WS_CHILD of WorkerW as before).
@@ -207,6 +239,7 @@ func applyWindowLayer(hwnd winapi.HWND, topmost bool, screenX, screenY, w, h int
 		}
 		_ = winapi.SetWindowPos(hwnd, hwndTopMost, screenX, screenY, w, h,
 			winapi.SWP_NOACTIVATE|swpFrameChanged|swpShowWindow)
+		applyWindowRegion(hwnd, topmost, w, h)
 		return
 	}
 
@@ -232,4 +265,5 @@ func applyWindowLayer(hwnd winapi.HWND, topmost bool, screenX, screenY, w, h int
 	// HWND_NOTOPMOST (-2), otherwise SetWindowPos fails and skips the resize.
 	_ = winapi.SetWindowPos(hwnd, winapi.HWND(0), px, py, w, h,
 		winapi.SWP_NOACTIVATE|swpFrameChanged|swpShowWindow)
+	applyWindowRegion(hwnd, topmost, w, h)
 }

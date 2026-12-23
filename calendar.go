@@ -208,6 +208,7 @@ func (m *appModel) applyWindowSize() {
 	// and position and only change the size.
 	_ = winapi.SetWindowPos(m.hwnd, winapi.HWND(0), 0, 0, w, h,
 		winapi.SWP_NOMOVE|winapi.SWP_NOACTIVATE|winapi.SWP_NOZORDER)
+	applyWindowRegion(m.hwnd, m.mini, w, h)
 }
 
 func (w *calendarWidget) toggleMini() {
