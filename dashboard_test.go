@@ -89,11 +89,11 @@ func TestBuildDashData(t *testing.T) {
 	}
 }
 
-// The tallest possible tooltip (three services plus two model families) must
+// The tallest possible tooltip (three services plus four detailed models) must
 // still fit inside the chart. A regression here paints rows outside the box.
 func TestDashTooltipFitsChart(t *testing.T) {
-	th := dashTooltipHeight(3, 2)
-	top := dashChartY + 28
+	th := dashTooltipHeight(3, 4)
+	top := dashChartY + 8
 	if top+th > dashChartY+dashChartH-6 {
 		t.Errorf("tooltip spans %.0f..%.0f, chart ends at %.0f", top, top+th, dashChartY+dashChartH)
 	}

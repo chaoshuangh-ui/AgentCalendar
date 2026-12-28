@@ -60,9 +60,11 @@ type codexTokenUsage struct {
 
 type codexRolloutLine struct {
 	Timestamp string `json:"timestamp"`
+	Type      string `json:"type"`
 	Payload   struct {
-		Type string `json:"type"`
-		Info struct {
+		Type  string `json:"type"`
+		Model string `json:"model"`
+		Info  struct {
 			Total codexTokenUsage `json:"total_token_usage"`
 		} `json:"info"`
 	} `json:"payload"`
@@ -111,14 +113,25 @@ func parseCodexRollout(path string, info fs.FileInfo) map[string]ServiceUsage {
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 32*1024*1024)
 	var prev codexTokenUsage
-	marker := []byte(`"type":"token_count"`)
+	curModel := "Codex"
+	tokMarker := []byte(`"type":"token_count"`)
+	turnMarker := []byte(`"type":"turn_context"`)
 	for sc.Scan() {
 		line := sc.Bytes()
-		if !bytes.Contains(line, marker) {
+		isTok := bytes.Contains(line, tokMarker)
+		isTurn := bytes.Contains(line, turnMarker)
+		if !isTok && !isTurn {
 			continue
 		}
 		var rec codexRolloutLine
-		if err := json.Unmarshal(line, &rec); err != nil || rec.Payload.Type != "token_count" {
+		if err := json.Unmarshal(line, &rec); err != nil {
+			continue
+		}
+		if rec.Type == "turn_context" && rec.Payload.Model != "" {
+			curModel = rec.Payload.Model
+			continue
+		}
+		if rec.Payload.Type != "token_count" {
 			continue
 		}
 		ts, err := time.Parse(time.RFC3339, rec.Timestamp)
@@ -147,7 +160,7 @@ func parseCodexRollout(path string, info fs.FileInfo) map[string]ServiceUsage {
 			}
 			if add.Total() > 0 {
 				add.Models = []ModelUsage{{
-					Name: "Codex", Tokens: add.Total(), In: add.In,
+					Name: curModel, Tokens: add.Total(), In: add.In,
 					Out: add.Out, CacheRead: add.CacheRead, CacheWrite: add.CacheWrite,
 				}}
 				v := days[day]
