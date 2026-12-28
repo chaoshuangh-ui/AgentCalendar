@@ -567,7 +567,8 @@ func (w *calendarWidget) paintLabSleepMini(p gui.Painter, phase float64) {
 
 	pill := geometry.Rect(0, 0, miniW, miniH)
 	p.FillRoundRect(pill, 30, graphics.RGBA(248, 251, 255, 255))
-	p.DrawRoundRect(pill, 30, 1.4, breathBorderColor(phase))
+	pillBorder := geometry.Rect(1, 1, miniW-2, miniH-2)
+	p.DrawRoundRect(pillBorder, 29, 1.5, breathBorderColor(phase))
 
 	var wt weatherData
 	if m.tracker != nil {

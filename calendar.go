@@ -833,7 +833,10 @@ func (w *calendarWidget) Paint(p gui.Painter) {
 	card := geometry.Rect(cardX, cardY, cardW, cardH)
 	p.FillRoundRect(card, 22, graphics.RGBA(248, 251, 255, 255))
 	w.bgLogo.paint(p, phase)
-	p.DrawRoundRect(card, 22, 1.3, breathBorderColor(phase))
+	// Inset the breathing outline by 1px (concentric r=21) so all four corner
+	// arcs stay cleanly inside the native SetWindowRgn boundary.
+	cardBorder := geometry.Rect(cardX+1, cardY+1, cardW-2, cardH-2)
+	p.DrawRoundRect(cardBorder, 21, 1.5, breathBorderColor(phase))
 
 	if m.labMode {
 		w.paintLabSleepExpanded(p, phase)
@@ -892,7 +895,8 @@ func (w *calendarWidget) paintMiniBar(p gui.Painter, phase float64) {
 	m := w.model
 	pill := geometry.Rect(0, 0, miniW, miniH)
 	p.FillRoundRect(pill, 30, graphics.RGBA(248, 251, 255, 255))
-	p.DrawRoundRect(pill, 30, 1.4, breathBorderColor(phase))
+	pillBorder := geometry.Rect(1, 1, miniW-2, miniH-2)
+	p.DrawRoundRect(pillBorder, 29, 1.5, breathBorderColor(phase))
 
 	var wt weatherData
 	var sec int64
